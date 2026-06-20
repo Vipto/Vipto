@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "878020037425",
+    "project_id": "vipto-india",
+    "storage_bucket": "vipto-india.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:878020037425:android:b33f11dbaf79438700fe10",
+        "android_client_info": {
+          "package_name": "com.example.vipto"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAlVBukYElwFSeogUJa30kZU36JpanS5Jw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

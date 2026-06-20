@@ -1,326 +1,483 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:vipto_seller/core/theme/app_theme.dart';
-import 'package:vipto_seller/core/constants/app_constants.dart';
-import 'package:vipto_seller/core/widgets/vipto_button.dart';
-import 'package:vipto_seller/core/widgets/vipto_widgets.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
-class UploadStep1Screen extends StatefulWidget {
-  const UploadStep1Screen({super.key});
+import 'package:vipto_seller/core/theme/app_theme.dart';
+import 'package:vipto_seller/core/widgets/vipto_button.dart';
+import 'package:vipto_seller/core/services/cloudinary_service.dart';
+
+class UploadProductScreen extends StatefulWidget {
+  final String phone;
+
+  const UploadProductScreen({
+    super.key,
+    required this.phone,
+  });
 
   @override
-  State<UploadStep1Screen> createState() => _UploadStep1ScreenState();
+  State<UploadProductScreen> createState() => _UploadProductScreenState();
 }
 
-class _UploadStep1ScreenState extends State<UploadStep1Screen> {
-  int _selectedCount = 3;
+class _UploadProductScreenState extends State<UploadProductScreen>
+    with TickerProviderStateMixin {
+  final ImagePicker _picker = ImagePicker();
+  final List<XFile> _images = [];
 
-  final List<bool> _selected = [true, false, false];
+  bool _uploading = false;
 
-  void _addImage() {
-    setState(() => _selectedCount = (_selectedCount + 1).clamp(0, 10));
+  late AnimationController _buttonCtrl;
+  late AnimationController _headerCtrl;
+  late Animation<double> _buttonAnim;
+  late Animation<double> _headerFade;
+
+  @override
+  void initState() {
+    super.initState();
+    _buttonCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 80),
+      lowerBound: 0.97,
+      upperBound: 1.0,
+      value: 1.0,
+    );
+    _buttonAnim = _buttonCtrl;
+
+    _headerCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 400),
+    )..forward();
+    _headerFade =
+        CurvedAnimation(parent: _headerCtrl, curve: Curves.easeOut);
   }
 
-  void _removeImage(int index) {
-    setState(() {
-      if (_selected[index]) _selectedCount--;
-      _selected[index] = false;
-    });
+  @override
+  void dispose() {
+    _buttonCtrl.dispose();
+    _headerCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickCamera() async {
+    final img = await _picker.pickImage(
+      source: ImageSource.camera,
+      imageQuality: 80,
+    );
+    if (img != null && _images.length < 10) {
+      HapticFeedback.lightImpact();
+      setState(() => _images.add(img));
+    }
+  }
+
+  Future<void> _pickGallery() async {
+    final imgs = await _picker.pickMultiImage(imageQuality: 80);
+    if (imgs.isNotEmpty) {
+      HapticFeedback.lightImpact();
+      setState(() {
+        if (_images.length + imgs.length <= 10) {
+          _images.addAll(imgs);
+        } else {
+          _images.addAll(imgs.take(10 - _images.length));
+        }
+      });
+    }
+  }
+
+  void _remove(int index) {
+    HapticFeedback.lightImpact();
+    setState(() => _images.removeAt(index));
+  }
+
+  Future<void> _uploadProduct() async {
+    if (_images.isEmpty) return;
+
+    setState(() => _uploading = true);
+
+    try {
+      final shopId = widget.phone;
+
+      for (int i = 0; i < _images.length; i++) {
+        final imageFile = File(_images[i].path);
+        final imageUrl = await CloudinaryService.uploadImage(imageFile);
+
+        await FirebaseFirestore.instance.collection('products').add({
+          "shopId": shopId,
+          "imageUrl": imageUrl,
+          "name": "Product ${i + 1}",
+          "category": "",
+          "price": "",
+          "createdAt": DateTime.now().toIso8601String(),
+        });
+      }
+
+      if (!mounted) return;
+
+      final uploadedCount = _images.length;
+
+      setState(() {
+        _uploading = false;
+        _images.clear();
+      });
+
+      Navigator.popUntil(context, (route) => route.isFirst);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("$uploadedCount products uploaded"),
+        ),
+      );
+    } catch (e) {
+      setState(() => _uploading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Upload failed: $e")),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.white,
+      backgroundColor: const Color(0xFFF4F6FB),
       body: Column(
         children: [
-          ViptoTopBar(
-            title: 'Upload product',
-            showBack: true,
-            actions: [
-              Text(
-                'Step 1 of 3',
-                style: TextStyle(
-                  color: AppColors.white.withOpacity(0.7),
-                  fontSize: 11,
-                ),
-              ),
-            ],
-          ),
-          _StepBar(currentStep: 1),
+          // ─── TOP BAR ───
+          _UploadTopBar(),
+
           Expanded(
             child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
               child: Column(
                 children: [
-                  _CameraZone(),
-                  const SizedBox(height: 10),
-                  _CamActionButtons(),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-                    child: Row(
-                      children: [
-                        Text(
-                          'Selected images ($_selectedCount/10)',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFF94A3B8),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  _ThumbStrip(
-                    count: _selectedCount,
-                    onRemove: _removeImage,
-                    onAdd: _addImage,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                    child: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: AppColors.vLight,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(Icons.info_rounded, color: AppColors.vMid, size: 16),
-                          SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Tip: Add multiple angles for better buyer interest',
-                              style: TextStyle(fontSize: 11, color: AppColors.vBlueDark),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
                   const SizedBox(height: 16),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: ViptoButton(
-                      label: 'Continue — add details',
-                      onTap: () => Navigator.pushNamed(context, AppRoutes.uploadStep2),
-                      width: double.infinity,
-                      height: 46,
-                      variant: ViptoButtonVariant.primary,
-                      borderRadius: 10,
+
+                  // ─── CAMERA ZONE ───
+                  FadeTransition(
+                    opacity: _headerFade,
+                    child: _CameraZone(
+                      hasImages: _images.isNotEmpty,
+                      firstImage:
+                          _images.isNotEmpty ? _images[0] : null,
                     ),
                   ),
-                  const SizedBox(height: 20),
+
+                  const SizedBox(height: 14),
+
+                  // ─── PICK BUTTONS ───
+                  _PickButtons(
+                    onCamera: _pickCamera,
+                    onGallery: _pickGallery,
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // ─── COUNT INDICATOR ───
+                  _ImageCountBar(count: _images.length),
+
+                  const SizedBox(height: 12),
+
+                  // ─── IMAGE GRID ───
+                  if (_images.isNotEmpty)
+                    _ImageGrid(
+                      images: _images,
+                      onRemove: _remove,
+                    ),
+
+                  // ─── EMPTY HINT ───
+                  if (_images.isEmpty)
+                    _EmptyImageHint(),
+
+                  const SizedBox(height: 24),
                 ],
               ),
             ),
           ),
+
+          // ─── UPLOAD BUTTON ───
+          _UploadButton(
+            uploading: _uploading,
+            enabled: _images.isNotEmpty,
+            count: _images.length,
+            onTap: _uploadProduct,
+          ),
         ],
       ),
     );
   }
 }
 
-class _StepBar extends StatelessWidget {
-  final int currentStep;
-  const _StepBar({required this.currentStep});
-
+// ─────────────────────────────────────────────
+// TOP BAR
+// ─────────────────────────────────────────────
+class _UploadTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final labels = ['Capture', 'Details', 'Review'];
     return Container(
-      color: AppColors.white,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.vBorderLight, width: 0.5)),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: List.generate(5, (i) {
-              if (i % 2 == 0) {
-                final stepNum = i ~/ 2 + 1;
-                final isDone = stepNum < currentStep;
-                final isActive = stepNum == currentStep;
-                return _StepDot(number: stepNum, isDone: isDone, isActive: isActive);
-              } else {
-                final lineIndex = i ~/ 2;
-                return Expanded(
-                  child: Container(
-                    height: 1.5,
-                    color: lineIndex < currentStep - 1
-                        ? AppColors.vMid
-                        : AppColors.vBorderLight,
-                  ),
-                );
-              }
-            }),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF1E3A8A), Color(0xFF1A3380)],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x451E3A8A),
+            blurRadius: 16,
+            offset: Offset(0, 2),
           ),
-          const SizedBox(height: 5),
-          Row(
-            children: labels.asMap().entries.map((entry) {
-              final isActive = entry.key + 1 == currentStep;
-              return Expanded(
-                child: Text(
-                  entry.value,
-                  textAlign: entry.key == 0
-                      ? TextAlign.left
-                      : entry.key == 2
-                          ? TextAlign.right
-                          : TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w500,
-                    color: isActive ? AppColors.vBlue : const Color(0xFF94A3B8),
+        ],
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: SizedBox(
+          height: 56,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              children: [
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    color: Colors.white,
+                    size: 18,
                   ),
                 ),
-              );
-            }).toList(),
+                const Text(
+                  'Upload Product',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontFamily: 'Nunito',
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StepDot extends StatelessWidget {
-  final int number;
-  final bool isDone;
-  final bool isActive;
-
-  const _StepDot({required this.number, required this.isDone, required this.isActive});
-
-  @override
-  Widget build(BuildContext context) {
-    Color bg;
-    Color textColor;
-    Border? border;
-
-    if (isDone) {
-      bg = AppColors.vBlue;
-      textColor = AppColors.white;
-    } else if (isActive) {
-      bg = AppColors.vDark;
-      textColor = AppColors.white;
-      border = Border.all(color: AppColors.vMid, width: 2);
-    } else {
-      bg = AppColors.vBorderLight;
-      textColor = const Color(0xFF94A3B8);
-    }
-
-    return Container(
-      width: 24,
-      height: 24,
-      decoration: BoxDecoration(
-        color: bg,
-        shape: BoxShape.circle,
-        border: border,
-      ),
-      child: Center(
-        child: Text(
-          '$number',
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: textColor),
         ),
       ),
     );
   }
 }
 
+// ─────────────────────────────────────────────
+// CAMERA ZONE
+// ─────────────────────────────────────────────
 class _CameraZone extends StatelessWidget {
+  final bool hasImages;
+  final XFile? firstImage;
+
+  const _CameraZone({required this.hasImages, this.firstImage});
+
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      height: 200,
       decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      height: 180,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.camera_alt_rounded, color: Color(0xFF475569), size: 32),
-          const SizedBox(height: 8),
-          const Text(
-            'Tap to open camera',
-            style: TextStyle(color: Color(0xFF64748B), fontSize: 11),
-          ),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.06),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Text(
-              'or pick from gallery',
-              style: TextStyle(color: AppColors.vMid, fontSize: 11),
-            ),
+        color: const Color(0xFF0F172A),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x30000000),
+            blurRadius: 20,
+            offset: Offset(0, 8),
           ),
         ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Stack(
+          children: [
+            // Background image if available
+            if (hasImages && firstImage != null)
+              Positioned.fill(
+                child: Image.file(
+                  File(firstImage!.path),
+                  fit: BoxFit.cover,
+                ),
+              ),
+
+            // Dark overlay on image
+            if (hasImages)
+              Positioned.fill(
+                child: Container(
+                  color: Colors.black.withOpacity(0.35),
+                ),
+              ),
+
+            // Corner viewfinder brackets
+            Positioned(
+              top: 14,
+              left: 14,
+              child: _CornerBracket(corner: Corner.topLeft),
+            ),
+            Positioned(
+              top: 14,
+              right: 14,
+              child: _CornerBracket(corner: Corner.topRight),
+            ),
+            Positioned(
+              bottom: 14,
+              left: 14,
+              child: _CornerBracket(corner: Corner.bottomLeft),
+            ),
+            Positioned(
+              bottom: 14,
+              right: 14,
+              child: _CornerBracket(corner: Corner.bottomRight),
+            ),
+
+            // Center content
+            if (!hasImages)
+              const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.add_a_photo_rounded,
+                      color: Color(0xFF334155),
+                      size: 36,
+                    ),
+                    SizedBox(height: 10),
+                    Text(
+                      'Add product photos',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 14,
+                        fontFamily: 'Nunito',
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Camera or Gallery',
+                      style: TextStyle(
+                        color: Colors.white38,
+                        fontSize: 12,
+                        fontFamily: 'DM Sans',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+            if (hasImages)
+              const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.check_circle_rounded,
+                      color: Colors.white,
+                      size: 32,
+                    ),
+                    SizedBox(height: 6),
+                    Text(
+                      'Looking good!',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontFamily: 'Nunito',
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _CamActionButtons extends StatelessWidget {
+enum Corner { topLeft, topRight, bottomLeft, bottomRight }
+
+class _CornerBracket extends StatelessWidget {
+  final Corner corner;
+
+  const _CornerBracket({required this.corner});
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: const Size(20, 20),
+      painter: _CornerPainter(corner: corner),
+    );
+  }
+}
+
+class _CornerPainter extends CustomPainter {
+  final Corner corner;
+
+  _CornerPainter({required this.corner});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white.withOpacity(0.6)
+      ..strokeWidth = 1.5
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+
+    final w = size.width;
+    final h = size.height;
+
+    switch (corner) {
+      case Corner.topLeft:
+        canvas.drawLine(Offset(0, h), const Offset(0, 0), paint);
+        canvas.drawLine(const Offset(0, 0), Offset(w, 0), paint);
+        break;
+      case Corner.topRight:
+        canvas.drawLine(Offset(0, 0), Offset(w, 0), paint);
+        canvas.drawLine(Offset(w, 0), Offset(w, h), paint);
+        break;
+      case Corner.bottomLeft:
+        canvas.drawLine(Offset(0, 0), Offset(0, h), paint);
+        canvas.drawLine(Offset(0, h), Offset(w, h), paint);
+        break;
+      case Corner.bottomRight:
+        canvas.drawLine(Offset(w, 0), Offset(w, h), paint);
+        canvas.drawLine(Offset(0, h), Offset(w, h), paint);
+        break;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_) => false;
+}
+
+// ─────────────────────────────────────────────
+// PICK BUTTONS
+// ─────────────────────────────────────────────
+class _PickButtons extends StatelessWidget {
+  final VoidCallback onCamera;
+  final VoidCallback onGallery;
+
+  const _PickButtons({required this.onCamera, required this.onGallery});
+
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         children: [
           Expanded(
-            child: GestureDetector(
-              onTap: () {},
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppColors.vBlue,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.camera_alt_rounded, color: AppColors.white, size: 14),
-                    SizedBox(width: 6),
-                    Text(
-                      'Camera',
-                      style: TextStyle(
-                        color: AppColors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            child: _PickButton(
+              icon: Icons.camera_alt_rounded,
+              label: 'Camera',
+              onTap: onCamera,
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           Expanded(
-            child: GestureDetector(
-              onTap: () {},
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppColors.white,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.vBorderLight, width: 0.5),
-                ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.image_rounded, color: AppColors.vText, size: 14),
-                    SizedBox(width: 6),
-                    Text(
-                      'Gallery',
-                      style: TextStyle(
-                        color: AppColors.vText,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            child: _PickButton(
+              icon: Icons.photo_library_rounded,
+              label: 'Gallery',
+              onTap: onGallery,
             ),
           ),
         ],
@@ -329,356 +486,446 @@ class _CamActionButtons extends StatelessWidget {
   }
 }
 
-class _ThumbStrip extends StatelessWidget {
-  final int count;
-  final Function(int) onRemove;
-  final VoidCallback onAdd;
+class _PickButton extends StatefulWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
 
-  const _ThumbStrip({
-    required this.count,
-    required this.onRemove,
-    required this.onAdd,
+  const _PickButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
   });
 
   @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 62,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        children: [
-          ...List.generate(count, (i) => _Thumb(isSelected: i == 0, onRemove: () => onRemove(i))),
-          GestureDetector(
-            onTap: onAdd,
-            child: Container(
-              width: 48,
-              height: 48,
-              margin: const EdgeInsets.only(right: 6),
-              decoration: BoxDecoration(
-                color: AppColors.vLight,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.vBorder, width: 1.5, style: BorderStyle.solid),
-              ),
-              child: const Icon(Icons.add_rounded, color: AppColors.vMid, size: 18),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  State<_PickButton> createState() => _PickButtonState();
 }
 
-class _Thumb extends StatelessWidget {
-  final bool isSelected;
-  final VoidCallback onRemove;
-
-  const _Thumb({required this.isSelected, required this.onRemove});
+class _PickButtonState extends State<_PickButton>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
 
   @override
-  Widget build(BuildContext context) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Container(
-          width: 48,
-          height: 48,
-          margin: const EdgeInsets.only(right: 6, top: 4),
-          decoration: BoxDecoration(
-            color: AppColors.vSlate,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: isSelected ? AppColors.vBlue : AppColors.vBorderLight,
-              width: isSelected ? 2 : 0.5,
-            ),
-          ),
-          child: const Icon(Icons.image_rounded, color: Color(0xFF94A3B8), size: 16),
-        ),
-        Positioned(
-          top: 0,
-          right: 2,
-          child: GestureDetector(
-            onTap: onRemove,
-            child: Container(
-              width: 14,
-              height: 14,
-              decoration: const BoxDecoration(
-                color: AppColors.vRed,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.close_rounded, color: AppColors.white, size: 9),
-            ),
-          ),
-        ),
-      ],
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 80),
+      lowerBound: 0.96,
+      upperBound: 1.0,
+      value: 1.0,
     );
   }
-}
-
-// ---- Step 2: Details ----
-class UploadStep2Screen extends StatefulWidget {
-  const UploadStep2Screen({super.key});
-
-  @override
-  State<UploadStep2Screen> createState() => _UploadStep2ScreenState();
-}
-
-class _UploadStep2ScreenState extends State<UploadStep2Screen> {
-  final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _priceController = TextEditingController();
-  String? _selectedCategory;
-
-  final List<String> _categories = ['Electronics', 'Clothing', 'Footwear', 'Furniture', 'Sports'];
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _priceController.dispose();
+    _ctrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.white,
-      body: Column(
-        children: [
-          ViptoTopBar(
-            title: 'Upload product',
-            showBack: true,
-            actions: [
-              Text(
-                'Step 2 of 3',
-                style: TextStyle(color: AppColors.white.withOpacity(0.7), fontSize: 11),
+    return GestureDetector(
+      onTapDown: (_) => _ctrl.reverse(),
+      onTapUp: (_) {
+        _ctrl.forward();
+        widget.onTap();
+      },
+      onTapCancel: () => _ctrl.forward(),
+      child: ScaleTransition(
+        scale: _ctrl,
+        child: Container(
+          height: 48,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFE2E8F0), width: 1.5),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x08000000),
+                blurRadius: 6,
+                offset: Offset(0, 2),
               ),
             ],
           ),
-          _StepBar(currentStep: 2),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _Label('PRODUCT NAME'),
-                  const SizedBox(height: 8),
-                  _Input(_nameController, 'e.g. Samsung 55" Smart TV'),
-                  const SizedBox(height: 16),
-                  _Label('PRICE (OPTIONAL)'),
-                  const SizedBox(height: 8),
-                  _Input(_priceController, 'e.g. ₹45,000', prefix: '₹'),
-                  const SizedBox(height: 16),
-                  _Label('CATEGORY'),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _categories.map((cat) {
-                      final isOn = _selectedCategory == cat;
-                      return GestureDetector(
-                        onTap: () => setState(() => _selectedCategory = isOn ? null : cat),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                          decoration: BoxDecoration(
-                            color: isOn ? AppColors.vBlue : AppColors.white,
-                            borderRadius: BorderRadius.circular(100),
-                            border: Border.all(
-                              color: isOn ? AppColors.vBlue : AppColors.vBorderLight,
-                              width: 0.5,
-                            ),
-                          ),
-                          child: Text(
-                            cat,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              color: isOn ? AppColors.white : AppColors.vSub,
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 28),
-                  ViptoButton(
-                    label: 'Continue — review',
-                    onTap: () => Navigator.pushNamed(context, AppRoutes.uploadStep3),
-                    width: double.infinity,
-                    height: 46,
-                    borderRadius: 10,
-                  ),
-                ],
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(widget.icon, size: 18, color: const Color(0xFF1E3A8A)),
+              const SizedBox(width: 8),
+              Text(
+                widget.label,
+                style: const TextStyle(
+                  color: Color(0xFF0F172A),
+                  fontSize: 14,
+                  fontFamily: 'Nunito',
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _Label(String text) => Text(
-        text,
-        style: const TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          color: AppColors.vSub,
-          letterSpacing: 0.6,
         ),
-      );
-
-  Widget _Input(TextEditingController c, String hint, {String? prefix}) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.vGray,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.vBorderLight, width: 0.5),
-      ),
-      child: Row(
-        children: [
-          if (prefix != null)
-            Padding(
-              padding: const EdgeInsets.only(left: 14),
-              child: Text(prefix, style: const TextStyle(fontSize: 14, color: AppColors.vSub)),
-            ),
-          Expanded(
-            child: TextField(
-              controller: c,
-              style: const TextStyle(fontSize: 13, color: AppColors.vText),
-              decoration: InputDecoration(
-                border: InputBorder.none,
-                hintText: hint,
-                hintStyle: const TextStyle(color: AppColors.vSub, fontSize: 13),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
 }
 
-// ---- Step 3: Review ----
-class UploadStep3Screen extends StatelessWidget {
-  const UploadStep3Screen({super.key});
+// ─────────────────────────────────────────────
+// IMAGE COUNT BAR
+// ─────────────────────────────────────────────
+class _ImageCountBar extends StatelessWidget {
+  final int count;
+
+  const _ImageCountBar({required this.count});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.white,
-      body: Column(
-        children: [
-          ViptoTopBar(
-            title: 'Upload product',
-            showBack: true,
-            actions: [
-              Text(
-                'Step 3 of 3',
-                style: TextStyle(color: AppColors.white.withOpacity(0.7), fontSize: 11),
-              ),
-            ],
-          ),
-          _StepBar(currentStep: 3),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Review & Publish',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.vText,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Check your product before going live',
-                    style: TextStyle(fontSize: 13, color: AppColors.vSub),
-                  ),
-                  const SizedBox(height: 20),
-                  Row(
-                    children: List.generate(3, (i) => Container(
-                      width: 72,
-                      height: 72,
-                      margin: const EdgeInsets.only(right: 8),
-                      decoration: BoxDecoration(
-                        color: AppColors.vSlate,
-                        borderRadius: BorderRadius.circular(10),
-                        border: i == 0
-                            ? Border.all(color: AppColors.vBlue, width: 2)
-                            : Border.all(color: AppColors.vBorderLight, width: 0.5),
-                      ),
-                      child: const Icon(Icons.image_rounded, color: Color(0xFF94A3B8), size: 24),
-                    )),
-                  ),
-                  const SizedBox(height: 20),
-                  _ReviewRow(label: 'Product name', value: 'Samsung 55" Smart TV'),
-                  _ReviewRow(label: 'Category', value: 'Electronics'),
-                  _ReviewRow(label: 'Price', value: '₹45,000'),
-                  _ReviewRow(label: 'Store', value: 'Raj Electronics'),
-                  const Spacer(),
-                  ViptoButton(
-                    label: 'Publish Product',
-                    icon: Icons.check_circle_rounded,
-                    onTap: () {
-                      ViptoSnackbar.show(
-                        context,
-                        message: 'Product published successfully!',
-                        isSuccess: true,
-                      );
-                      Navigator.popUntil(context, (r) => r.isFirst);
-                    },
-                    width: double.infinity,
-                    height: 50,
-                    fontSize: 15,
-                    borderRadius: 12,
-                  ),
-                  const SizedBox(height: 12),
-                  ViptoButton(
-                    label: 'Save as Draft',
-                    onTap: () => Navigator.popUntil(context, (r) => r.isFirst),
-                    variant: ViptoButtonVariant.secondary,
-                    width: double.infinity,
-                    height: 46,
-                    borderRadius: 12,
-                  ),
-                  const SizedBox(height: 16),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ReviewRow extends StatelessWidget {
-  final String label;
-  final String value;
-  const _ReviewRow({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-      margin: const EdgeInsets.only(bottom: 1),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.vBorderLight, width: 0.5)),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         children: [
-          Expanded(
-            child: Text(label, style: const TextStyle(fontSize: 12, color: AppColors.vSub)),
+          Text(
+            'Images: ',
+            style: const TextStyle(
+              color: Color(0xFF64748B),
+              fontSize: 13,
+              fontFamily: 'DM Sans',
+            ),
           ),
           Text(
-            value,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.vText),
+            '$count',
+            style: TextStyle(
+              color: count > 0
+                  ? const Color(0xFF1E3A8A)
+                  : const Color(0xFF94A3B8),
+              fontSize: 13,
+              fontFamily: 'DM Mono',
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Text(
+            '/10',
+            style: const TextStyle(
+              color: Color(0xFF94A3B8),
+              fontSize: 13,
+              fontFamily: 'DM Mono',
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(100),
+              child: LinearProgressIndicator(
+                value: count / 10,
+                backgroundColor: const Color(0xFFE2E8F0),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  count > 7
+                      ? const Color(0xFFF59E0B)
+                      : const Color(0xFF1E3A8A),
+                ),
+                minHeight: 4,
+              ),
+            ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
+// IMAGE GRID
+// ─────────────────────────────────────────────
+class _ImageGrid extends StatelessWidget {
+  final List<XFile> images;
+  final void Function(int) onRemove;
+
+  const _ImageGrid({required this.images, required this.onRemove});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: GridView.builder(
+        itemCount: images.length,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+        ),
+        itemBuilder: (context, i) => _GridImageTile(
+          image: images[i],
+          onRemove: () => onRemove(i),
+          index: i,
+        ),
+      ),
+    );
+  }
+}
+
+class _GridImageTile extends StatefulWidget {
+  final XFile image;
+  final VoidCallback onRemove;
+  final int index;
+
+  const _GridImageTile({
+    required this.image,
+    required this.onRemove,
+    required this.index,
+  });
+
+  @override
+  State<_GridImageTile> createState() => _GridImageTileState();
+}
+
+class _GridImageTileState extends State<_GridImageTile>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+  late Animation<double> _scale;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 250),
+    );
+    _scale = CurvedAnimation(parent: _ctrl, curve: Curves.elasticOut);
+    _ctrl.forward();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaleTransition(
+      scale: _scale,
+      child: Stack(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Image.file(
+              File(widget.image.path),
+              fit: BoxFit.cover,
+              width: double.infinity,
+              height: double.infinity,
+            ),
+          ),
+
+          // Index badge (bottom left)
+          Positioned(
+            bottom: 5,
+            left: 5,
+            child: Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1E3A8A).withOpacity(0.85),
+                borderRadius: BorderRadius.circular(5),
+              ),
+              child: Text(
+                '${widget.index + 1}',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 9,
+                  fontFamily: 'DM Mono',
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+
+          // Remove button
+          Positioned(
+            top: 5,
+            right: 5,
+            child: GestureDetector(
+              onTap: widget.onRemove,
+              child: Container(
+                width: 22,
+                height: 22,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFEF4444),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Color(0x40000000),
+                      blurRadius: 4,
+                      offset: Offset(0, 1),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.close_rounded,
+                  size: 13,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
+// EMPTY HINT
+// ─────────────────────────────────────────────
+class _EmptyImageHint extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEF3C7),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: const Color(0xFFF59E0B).withOpacity(0.3),
+        ),
+      ),
+      child: const Row(
+        children: [
+          Text('💡', style: TextStyle(fontSize: 16)),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Multiple angles = more buyer interest',
+              style: TextStyle(
+                color: Color(0xFF78350F),
+                fontSize: 12,
+                fontFamily: 'DM Sans',
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
+// UPLOAD BUTTON
+// ─────────────────────────────────────────────
+class _UploadButton extends StatefulWidget {
+  final bool uploading;
+  final bool enabled;
+  final int count;
+  final VoidCallback onTap;
+
+  const _UploadButton({
+    required this.uploading,
+    required this.enabled,
+    required this.count,
+    required this.onTap,
+  });
+
+  @override
+  State<_UploadButton> createState() => _UploadButtonState();
+}
+
+class _UploadButtonState extends State<_UploadButton>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 80),
+      lowerBound: 0.97,
+      upperBound: 1.0,
+      value: 1.0,
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDisabled = !widget.enabled || widget.uploading;
+
+    return Container(
+      color: const Color(0xFFF4F6FB),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      child: GestureDetector(
+        onTapDown: isDisabled
+            ? null
+            : (_) {
+                HapticFeedback.lightImpact();
+                _ctrl.reverse();
+              },
+        onTapUp: isDisabled
+            ? null
+            : (_) {
+                _ctrl.forward();
+                widget.onTap();
+              },
+        onTapCancel: isDisabled ? null : () => _ctrl.forward(),
+        child: ScaleTransition(
+          scale: _ctrl,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            height: 52,
+            decoration: BoxDecoration(
+              color: isDisabled
+                  ? const Color(0xFFCBD5E1)
+                  : const Color(0xFF1E3A8A),
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: isDisabled
+                  ? []
+                  : const [
+                      BoxShadow(
+                        color: Color(0x4D1E3A8A),
+                        blurRadius: 16,
+                        offset: Offset(0, 6),
+                      ),
+                      BoxShadow(
+                        color: Color(0x261E3A8A),
+                        blurRadius: 6,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
+            ),
+            child: Center(
+              child: widget.uploading
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2.5,
+                      ),
+                    )
+                  : Text(
+                      widget.enabled
+                          ? 'Upload ${widget.count} Product${widget.count > 1 ? 's' : ''}'
+                          : 'Add photos to upload',
+                      style: TextStyle(
+                        color: isDisabled
+                            ? const Color(0xFF94A3B8)
+                            : Colors.white,
+                        fontSize: 16,
+                        fontFamily: 'Nunito',
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+            ),
+          ),
+        ),
       ),
     );
   }

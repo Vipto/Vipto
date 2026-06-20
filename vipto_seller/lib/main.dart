@@ -1,19 +1,52 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'firebase_options.dart';
+
 import 'core/theme/app_theme.dart';
 import 'core/constants/app_constants.dart';
-import 'features/splash/presentation/splash_screen.dart';
+
 import 'features/auth/presentation/login_screen.dart';
 import 'features/onboarding/presentation/store_setup_screen.dart';
+
 import 'features/home/presentation/screens/main_scaffold.dart';
+
 import 'features/upload/presentation/screens/upload_screens.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const ViptoSellerApp());
+
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
+  // CHECK LOGIN STATUS
+  final prefs = await SharedPreferences.getInstance();
+
+  final bool isLoggedIn =
+      prefs.getBool('isLoggedIn') ?? false;
+
+  final String savedPhone =
+      prefs.getString('phone') ?? '';
+
+  runApp(
+    ViptoSellerApp(
+      isLoggedIn: isLoggedIn,
+      savedPhone: savedPhone,
+    ),
+  );
 }
 
 class ViptoSellerApp extends StatelessWidget {
-  const ViptoSellerApp({super.key});
+  final bool isLoggedIn;
+  final String savedPhone;
+
+  const ViptoSellerApp({
+    super.key,
+    required this.isLoggedIn,
+    required this.savedPhone,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -21,46 +54,88 @@ class ViptoSellerApp extends StatelessWidget {
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.theme,
-      initialRoute: AppRoutes.splash,
+
+      // AUTO LOGIN
+      home: isLoggedIn
+          ? MainScaffold(phone: savedPhone)
+          : const LoginScreen(),
+
       onGenerateRoute: (settings) {
         switch (settings.name) {
-          case AppRoutes.splash:
-            return _buildRoute(const SplashScreen(), settings);
+
+          // LOGIN
           case AppRoutes.login:
-            return _buildRoute(const LoginScreen(), settings);
-          case AppRoutes.otpVerify:
-            final phone = settings.arguments as String? ?? '';
-            return _buildRoute(OtpVerifyScreen(phone: phone), settings);
+            return _buildRoute(
+              const LoginScreen(),
+              settings,
+            );
+
+          // STORE SETUP
           case AppRoutes.storeSetup:
-            return _buildRoute(const StoreSetupScreen(), settings);
+            return _buildRoute(
+              const StoreSetupScreen(),
+              settings,
+            );
+
+          // STORE LOCATION
           case AppRoutes.storeLocation:
-            return _buildRoute(const StoreLocationScreen(), settings);
+            return _buildRoute(
+              const StoreLocationScreen(),
+              settings,
+            );
+
+          // MAIN HOME
           case AppRoutes.main:
-            return _buildRoute(const MainScaffold(), settings);
+            final phone =
+                settings.arguments as String? ?? '';
+
+            return _buildRoute(
+              MainScaffold(phone: phone),
+              settings,
+            );
+
+          // PRODUCT UPLOAD
           case AppRoutes.uploadStep1:
-            return _buildRoute(const UploadStep1Screen(), settings);
-          case AppRoutes.uploadStep2:
-            return _buildRoute(const UploadStep2Screen(), settings);
-          case AppRoutes.uploadStep3:
-            return _buildRoute(const UploadStep3Screen(), settings);
+            final phone =
+                settings.arguments as String? ?? '';
+
+            return _buildRoute(
+              UploadProductScreen(phone: phone),
+              settings,
+            );
+
           default:
-            return _buildRoute(const MainScaffold(), settings);
+            return _buildRoute(
+              const LoginScreen(),
+              settings,
+            );
         }
       },
     );
   }
 
-  PageRouteBuilder _buildRoute(Widget screen, RouteSettings settings) {
+  PageRouteBuilder _buildRoute(
+    Widget screen,
+    RouteSettings settings,
+  ) {
     return PageRouteBuilder(
       settings: settings,
+
       pageBuilder: (_, __, ___) => screen,
-      transitionsBuilder: (_, animation, __, child) {
+
+      transitionsBuilder:
+          (_, animation, __, child) {
         return FadeTransition(
-          opacity: CurvedAnimation(parent: animation, curve: Curves.easeIn),
+          opacity: CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeIn,
+          ),
           child: child,
         );
       },
-      transitionDuration: const Duration(milliseconds: 250),
+
+      transitionDuration:
+          const Duration(milliseconds: 250),
     );
   }
 }

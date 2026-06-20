@@ -1,16 +1,29 @@
-enum RequestStatus { pending, confirmed, rejected }
+enum RequestStatus {
+  pending,
+  confirmed,
+  rejected,
+}
 
 class RequestModel {
   final String id;
+
+  final String productId;
+  final String shopId;
+
   final String productName;
   final String brand;
+
   final String buyerPhone;
   final String timeAgo;
+
   final RequestStatus status;
+
   final String category;
 
   const RequestModel({
     required this.id,
+    required this.productId,
+    required this.shopId,
     required this.productName,
     required this.brand,
     required this.buyerPhone,
@@ -19,45 +32,105 @@ class RequestModel {
     required this.category,
   });
 
-  RequestModel copyWith({RequestStatus? status}) {
+  //
+  // FIRESTORE MAP
+  //
+  factory RequestModel.fromMap(
+  Map<String, dynamic> map,
+  String docId,
+) {
+  return RequestModel(
+    id: docId,
+
+    productId: map['productId'] ?? '',
+    shopId: map['shopId'] ?? '',
+
+    productName: map['productName'] ?? '',
+    brand: map['brand'] ?? '',
+    category: map['category'] ?? '',
+
+    buyerPhone: map['buyerPhone'] ?? '',
+    timeAgo: map['timeAgo'] ?? 'just now',
+
+    status: _parseStatus(map['status'] ?? 'pending'),
+  );
+}
+
+  //
+  // TO MAP
+  //
+  Map<String, dynamic> toMap() {
+    return {
+      'productId': productId,
+      'shopId': shopId,
+      'productName': productName,
+      'brand': brand,
+      'buyerPhone': buyerPhone,
+      'timeAgo': timeAgo,
+      'category': category,
+      'status': firestoreStatus,
+    };
+  }
+
+  //
+  // STATUS PARSER
+  //
+  static RequestStatus _parseStatus(
+    String s,
+  ) {
+    switch (s) {
+      case 'confirmed':
+        return RequestStatus.confirmed;
+
+      case 'rejected':
+        return RequestStatus.rejected;
+
+      default:
+        return RequestStatus.pending;
+    }
+  }
+
+  //
+  // FIRESTORE STATUS
+  //
+  String get firestoreStatus {
+    switch (status) {
+      case RequestStatus.confirmed:
+        return 'confirmed';
+
+      case RequestStatus.rejected:
+        return 'rejected';
+
+      default:
+        return 'pending';
+    }
+  }
+
+  //
+  // COPY WITH
+  //
+  RequestModel copyWith({
+    RequestStatus? status,
+  }) {
     return RequestModel(
       id: id,
+
+      productId: productId,
+      shopId: shopId,
+
       productName: productName,
       brand: brand,
+
       buyerPhone: buyerPhone,
       timeAgo: timeAgo,
+
       status: status ?? this.status,
+
       category: category,
     );
   }
 
-  static List<RequestModel> sampleRequests = [
-    const RequestModel(
-      id: '1',
-      productName: '55" Smart TV',
-      brand: 'Samsung',
-      buyerPhone: '+91 98xxx xxxx',
-      timeAgo: '2 min ago',
-      status: RequestStatus.pending,
-      category: 'TV',
-    ),
-    const RequestModel(
-      id: '2',
-      productName: 'Ceiling fan',
-      brand: 'Havells',
-      buyerPhone: '+91 87xxx xxxx',
-      timeAgo: '18 min ago',
-      status: RequestStatus.confirmed,
-      category: 'Fan',
-    ),
-    const RequestModel(
-      id: '3',
-      productName: 'iPhone 15 Pro',
-      brand: '256GB',
-      buyerPhone: '+91 77xxx xxxx',
-      timeAgo: '1h ago',
-      status: RequestStatus.rejected,
-      category: 'Phone',
-    ),
-  ];
+  //
+  // SAMPLE DATA
+
 }

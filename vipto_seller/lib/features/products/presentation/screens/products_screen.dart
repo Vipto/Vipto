@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 import 'package:vipto_seller/core/theme/app_theme.dart';
 import 'package:vipto_seller/core/constants/app_constants.dart';
 import 'package:vipto_seller/features/home/domain/product_model.dart';
 import 'package:vipto_seller/features/home/presentation/widgets/product_tile.dart';
-import 'package:vipto_seller/features/home/domain/product_model.dart';
+
 class ProductsScreen extends StatelessWidget {
-  const ProductsScreen({super.key});
+  final String phone;
+
+  const ProductsScreen({
+    super.key,
+    required this.phone,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -32,19 +39,32 @@ class ProductsScreen extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
+
                 GestureDetector(
-                  onTap: () => Navigator.pushNamed(context, AppRoutes.uploadStep1),
+                  onTap: () {
+                    Navigator.pushNamed(
+                      context,
+                      AppRoutes.uploadStep1,
+                      arguments: phone, // ✅ NOW FIXED
+                    );
+                  },
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
                       color: Colors.white.withOpacity(0.15),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Row(
                       children: [
-                        Icon(Icons.add_rounded, color: AppColors.white, size: 13),
+                        Icon(Icons.add_rounded,
+                            color: AppColors.white, size: 13),
                         SizedBox(width: 4),
-                        Text('Add', style: TextStyle(color: AppColors.white, fontSize: 11)),
+                        Text(
+                          'Add',
+                          style: TextStyle(
+                              color: AppColors.white, fontSize: 11),
+                        ),
                       ],
                     ),
                   ),
@@ -52,15 +72,46 @@ class ProductsScreen extends StatelessWidget {
               ],
             ),
           ),
+
           Expanded(
-            child: GridView.count(
-              crossAxisCount: 3,
-              padding: const EdgeInsets.all(12),
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              children: ProductModel.sampleProducts
-                  .map((p) => ProductTile(product: p))
-                  .toList(),
+            child: StreamBuilder<QuerySnapshot>(
+              stream: FirebaseFirestore.instance
+                  .collection('products')
+                  .where('shopId', isEqualTo: phone) // ⚠️ same ID system
+                  .snapshots(),
+              builder: (context, snapshot) {
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                final docs = snapshot.data!.docs;
+
+                if (docs.isEmpty) {
+                  return const Center(child: Text("No products yet"));
+                }
+
+                return GridView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: docs.length,
+                  gridDelegate:
+                      const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                  ),
+                  itemBuilder: (context, i) {
+                    final data =
+                        docs[i].data() as Map<String, dynamic>;
+
+                    final product = ProductModel.fromMap(
+                      data,
+                      docs[i].id,
+                    );
+
+                    return ProductTile(product: product);
+                  },
+                );
+              },
             ),
           ),
         ],

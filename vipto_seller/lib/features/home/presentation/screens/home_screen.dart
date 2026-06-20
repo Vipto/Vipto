@@ -1,129 +1,1029 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import 'package:vipto_seller/core/theme/app_theme.dart';
+import 'package:vipto_seller/core/constants/app_constants.dart';
 import 'package:vipto_seller/features/home/domain/product_model.dart';
 import 'package:vipto_seller/features/home/presentation/widgets/metric_card.dart';
 import 'package:vipto_seller/features/home/presentation/widgets/product_tile.dart';
+import 'package:vipto_seller/features/upload/presentation/screens/upload_screens.dart';
 
-class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+class HomeScreen extends StatefulWidget {
+  final String phone;
+
+  const HomeScreen({
+    super.key,
+    required this.phone,
+  });
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen>
+    with TickerProviderStateMixin {
+  bool _isLoading = true;
+
+  String _storeName = 'Your Store';
+  String _storeCategory = '';
+  String _storeAddress = '';
+
+  String _productCount = '0';
+  String _requestCount = '0';
+  String _reachCount = '0';
+
+  int _pendingRequests = 0;
+
+  late AnimationController _fabController;
+  late AnimationController _dotController;
+  late Animation<double> _fabAnim;
+  late Animation<double> _dotPulse;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _fabController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 600),
+    );
+    _fabAnim = CurvedAnimation(
+      parent: _fabController,
+      curve: Curves.elasticOut,
+    );
+
+    _dotController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2000),
+    )..repeat(reverse: true);
+
+    _dotPulse = Tween<double>(begin: 0.7, end: 1.0).animate(
+      CurvedAnimation(parent: _dotController, curve: Curves.easeInOut),
+    );
+
+    _loadUser();
+  }
+
+  @override
+  void dispose() {
+    _fabController.dispose();
+    _dotController.dispose();
+    super.dispose();
+  }
+
+  String _getGreeting() {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+
+  Future<void> _loadUser() async {
+    try {
+      final userSnapshot = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(widget.phone)
+          .get();
+
+      if (!userSnapshot.exists) {
+        setState(() => _isLoading = false);
+        return;
+      }
+
+      final userData = userSnapshot.data() ?? {};
+
+      final products = await FirebaseFirestore.instance
+          .collection('products')
+          .where('shopId', isEqualTo: widget.phone)
+          .get();
+
+      final requests = await FirebaseFirestore.instance
+          .collection('requests')
+          .where('shopId', isEqualTo: widget.phone)
+          .get();
+
+      final pending = requests.docs
+          .where((d) => (d['status'] ?? '') == 'pending')
+          .length;
+
+      setState(() {
+        _storeName = userData['name'] ?? 'Your Store';
+        _storeCategory = userData['category'] ?? '';
+        _storeAddress = userData['address'] ?? '';
+        _productCount = products.docs.length.toString();
+        _requestCount = requests.docs.length.toString();
+        _reachCount = '10+';
+        _pendingRequests = pending;
+        _isLoading = false;
+      });
+
+      _fabController.forward();
+    } catch (e) {
+      setState(() => _isLoading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      child: Column(
-        children: const [
-          _HeroBanner(),
-          _MetricsRow(),
-          _RecentUploads(),
-          SizedBox(height: 16),
-        ],
+    if (_isLoading) {
+      return const Scaffold(
+        backgroundColor: Color(0xFFF4F6FB),
+        body: Center(
+          child: CircularProgressIndicator(
+            color: Color(0xFF1E3A8A),
+            strokeWidth: 2.5,
+          ),
+        ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF4F6FB),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: ScaleTransition(
+        scale: _fabAnim,
+        child: _UploadFAB(phone: widget.phone),
+      ),
+      body: RefreshIndicator(
+        color: const Color(0xFF1E3A8A),
+        onRefresh: _loadUser,
+        child: CustomScrollView(
+          physics: const BouncingScrollPhysics(),
+          slivers: [
+            // ─── TOP BAR ───
+           
+            // ─── HERO BANNER ───
+            SliverToBoxAdapter(
+              child: _HeroBanner(
+                storeName: _storeName,
+                category: _storeCategory,
+                greeting: _getGreeting(),
+                pendingRequests: _pendingRequests,
+              ),
+            ),
+
+            // ─── METRICS ───
+            SliverToBoxAdapter(
+              child: _MetricsRow(
+                productCount: _productCount,
+                requestCount: _requestCount,
+                reachCount: _reachCount,
+                pendingRequests: _pendingRequests,
+              ),
+            ),
+
+            // ─── RECENT UPLOADS ───
+            SliverToBoxAdapter(
+              child: _RecentUploads(shopId: widget.phone),
+            ),
+
+            const SliverToBoxAdapter(
+              child: SizedBox(height: 100),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _HeroBanner extends StatelessWidget {
-  const _HeroBanner();
+// ─────────────────────────────────────────────
+// TOP BAR
+// ─────────────────────────────────────────────
+class _TopBar extends StatelessWidget {
+  final String storeName;
+  final Animation<double> dotPulse;
+
+  const _TopBar({required this.storeName, required this.dotPulse});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: Colors.blue,
-      padding: const EdgeInsets.all(16),
-      child: const Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Good morning!',
-                style: TextStyle(color: Colors.white70, fontSize: 12),
-              ),
-              SizedBox(height: 4),
-              Text(
-                'Store is live',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF1E3A8A), Color(0xFF1A3380)],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x451E3A8A),
+            blurRadius: 16,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: SizedBox(
+          height: 56,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                // Store info
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Your Store',
+                      style: TextStyle(
+                        color: Colors.white54,
+                        fontSize: 10,
+                        fontFamily: 'DM Sans',
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      storeName,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontFamily: 'Nunito',
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
+
+                const Spacer(),
+
+                // Online dot
+                AnimatedBuilder(
+                  animation: dotPulse,
+                  builder: (context, _) {
+                    return Container(
+                      margin: const EdgeInsets.only(right: 12),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF22C55E),
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFF22C55E)
+                                      .withOpacity(0.3 * dotPulse.value),
+                                  blurRadius: 6,
+                                  spreadRadius: 2,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          const Text(
+                            'Live',
+                            style: TextStyle(
+                              color: Color(0xFF22C55E),
+                              fontSize: 10,
+                              fontFamily: 'DM Sans',
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+
+                // Avatar
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withOpacity(0.2),
+                    border: Border.all(
+                      color: Colors.white.withOpacity(0.4),
+                      width: 1.5,
+                    ),
+                  ),
+                  child: Center(
+                    child: Text(
+                      storeName.isNotEmpty
+                          ? storeName.substring(0, 1).toUpperCase()
+                          : 'S',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontFamily: 'Nunito',
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          Icon(Icons.store, color: Colors.white, size: 30),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _MetricsRow extends StatelessWidget {
-  const _MetricsRow();
+// ─────────────────────────────────────────────
+// HERO BANNER
+// ─────────────────────────────────────────────
+class _HeroBanner extends StatelessWidget {
+  final String storeName;
+  final String category;
+  final String greeting;
+  final int pendingRequests;
 
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        children: const [
-          Expanded(
-            child: MetricCard(
-              title: 'Products',
-              value: '47',
-            ),
-          ),
-          SizedBox(width: 8),
-          Expanded(
-            child: MetricCard(
-              title: 'Requests',
-              value: '5',
-            ),
-          ),
-          SizedBox(width: 8),
-          Expanded(
-            child: MetricCard(
-              title: 'Reach',
-              value: '12k',
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RecentUploads extends StatelessWidget {
-  const _RecentUploads();
+  const _HeroBanner({
+    required this.storeName,
+    required this.category,
+    required this.greeting,
+    required this.pendingRequests,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        const Padding(
-          padding: EdgeInsets.all(12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Recent uploads',
-                style: TextStyle(fontWeight: FontWeight.bold),
+        Container(
+          margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF1E3A8A), Color(0xFF2563EB)],
+            ),
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x451E3A8A),
+                blurRadius: 20,
+                offset: Offset(0, 8),
               ),
-              Text('See all'),
+            ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$greeting,',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                          fontFamily: 'DM Sans',
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        storeName,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 22,
+                          fontFamily: 'Nunito',
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(100),
+                        ),
+                        child: Text(
+                          category.isEmpty ? 'General Store' : category,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontFamily: 'DM Sans',
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                // Store illustration SVG-style icon
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.storefront_rounded,
+                    color: Colors.white60,
+                    size: 30,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        // Pending requests alert strip
+        if (pendingRequests > 0)
+          GestureDetector(
+            onTap: () {
+              // Navigate to requests tab — handled by parent nav
+            },
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF3C7),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                    color: const Color(0xFFF59E0B).withOpacity(0.4)),
+              ),
+              child: Row(
+                children: [
+                  const Text('⚡', style: TextStyle(fontSize: 14)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '$pendingRequests buyer${pendingRequests > 1 ? 's' : ''} waiting · Respond now',
+                      style: const TextStyle(
+                        color: Color(0xFF78350F),
+                        fontSize: 13,
+                        fontFamily: 'DM Sans',
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  const Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 12,
+                    color: Color(0xFF78350F),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
+// METRICS ROW
+// ─────────────────────────────────────────────
+class _MetricsRow extends StatelessWidget {
+  final String productCount;
+  final String requestCount;
+  final String reachCount;
+  final int pendingRequests;
+
+  const _MetricsRow({
+    required this.productCount,
+    required this.requestCount,
+    required this.reachCount,
+    required this.pendingRequests,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: _MetricCard(
+              title: 'Products',
+              value: productCount,
+              accentColor: const Color(0xFF1E3A8A),
+              icon: Icons.inventory_2_rounded,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _MetricCard(
+              title: 'Requests',
+              value: requestCount,
+              accentColor: pendingRequests > 0
+                  ? const Color(0xFFF59E0B)
+                  : const Color(0xFF1E3A8A),
+              icon: Icons.inbox_rounded,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _MetricCard(
+              title: 'Est. Reach',
+              value: reachCount,
+              accentColor: const Color(0xFF10B981),
+              icon: Icons.people_alt_rounded,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MetricCard extends StatelessWidget {
+  final String title;
+  final String value;
+  final Color accentColor;
+  final IconData icon;
+
+  const _MetricCard({
+    required this.title,
+    required this.value,
+    required this.accentColor,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+          BoxShadow(
+            color: Color(0x06000000),
+            blurRadius: 3,
+            offset: Offset(0, 1),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Column(
+          children: [
+            // Accent top line
+            Container(
+              height: 3,
+              color: accentColor,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 12, 10, 14),
+              child: Column(
+                children: [
+                  Text(
+                    value,
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontFamily: 'DM Mono',
+                      fontWeight: FontWeight.w800,
+                      color: accentColor,
+                      height: 1.1,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontFamily: 'DM Sans',
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
+// RECENT UPLOADS
+// ─────────────────────────────────────────────
+class _RecentUploads extends StatelessWidget {
+  final String shopId;
+
+  const _RecentUploads({required this.shopId});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('products')
+          .where('shopId', isEqualTo: shopId)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const _ProductGridSkeleton();
+        }
+
+        final docs = snapshot.data!.docs;
+
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+              child: Row(
+                children: [
+                  const Text(
+                    'Recent Uploads',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontFamily: 'Nunito',
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0F172A),
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  const Spacer(),
+                  if (docs.isNotEmpty)
+                    Text(
+                      ' ',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontFamily: 'DM Sans',
+                        color: const Color(0xFF2563EB),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (docs.isEmpty)
+              _EmptyProductsState()
+            else
+              GridView.builder(
+                itemCount: docs.length,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 8,
+                  childAspectRatio: 0.82,
+                ),
+                itemBuilder: (context, i) {
+                  final data =
+                      docs[i].data() as Map<String, dynamic>;
+                  return _ProductGridTile(data: data);
+                },
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ProductGridTile extends StatefulWidget {
+  final Map<String, dynamic> data;
+
+  const _ProductGridTile({required this.data});
+
+  @override
+  State<_ProductGridTile> createState() => _ProductGridTileState();
+}
+
+class _ProductGridTileState extends State<_ProductGridTile>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _tapController;
+  late Animation<double> _scaleAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _tapController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 80),
+      lowerBound: 0.97,
+      upperBound: 1.0,
+      value: 1.0,
+    );
+    _scaleAnim = _tapController;
+  }
+
+  @override
+  void dispose() {
+    _tapController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) => _tapController.reverse(),
+      onTapUp: (_) => _tapController.forward(),
+      onTapCancel: () => _tapController.forward(),
+      child: ScaleTransition(
+        scale: _scaleAnim,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            color: const Color(0xFFE2E8F0),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x0A000000),
+                blurRadius: 6,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Image.network(
+                    widget.data['imageUrl'] ?? '',
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) {
+                      return Container(
+                        color: const Color(0xFFE2E8F0),
+                        child: const Center(
+                          child: Icon(
+                            Icons.image_not_supported_rounded,
+                            color: Color(0xFF94A3B8),
+                            size: 22,
+                          ),
+                        ),
+                      );
+                    },
+                    loadingBuilder: (context, child, loadingProgress) {
+                      if (loadingProgress == null) return child;
+                      return _ShimmerBox();
+                    },
+                  ),
+                ),
+                // Bottom gradient label
+                Positioned(
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.bottomCenter,
+                        end: Alignment.topCenter,
+                        colors: [Color(0xCC000000), Colors.transparent],
+                      ),
+                    ),
+                    padding: const EdgeInsets.fromLTRB(6, 12, 6, 6),
+                    
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyProductsState extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.all(32),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x08000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              color: const Color(0xFFEEF2FF),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.inventory_2_outlined,
+              color: Color(0xFF1E3A8A),
+              size: 28,
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'No products yet',
+            style: TextStyle(
+              fontSize: 16,
+              fontFamily: 'Nunito',
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Upload your first product — it takes 30 seconds',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12,
+              fontFamily: 'DM Sans',
+              color: Color(0xFF64748B),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
+// SKELETON LOADING
+// ─────────────────────────────────────────────
+class _ProductGridSkeleton extends StatelessWidget {
+  const _ProductGridSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 36, 16, 0),
+      child: GridView.builder(
+        itemCount: 6,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          crossAxisSpacing: 8,
+          mainAxisSpacing: 8,
+          childAspectRatio: 0.82,
+        ),
+        itemBuilder: (context, i) => ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: _ShimmerBox(),
+        ),
+      ),
+    );
+  }
+}
+
+class _ShimmerBox extends StatefulWidget {
+  @override
+  State<_ShimmerBox> createState() => _ShimmerBoxState();
+}
+
+class _ShimmerBoxState extends State<_ShimmerBox>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+  late Animation<double> _anim;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..repeat();
+    _anim = Tween<double>(begin: -1, end: 2).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _anim,
+      builder: (context, _) {
+        return Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: const [
+                Color(0xFFE2E8F0),
+                Color(0xFFF1F5F9),
+                Color(0xFFE2E8F0),
+              ],
+              stops: [
+                (_anim.value - 1).clamp(0.0, 1.0),
+                _anim.value.clamp(0.0, 1.0),
+                (_anim.value + 1).clamp(0.0, 1.0),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
+// UPLOAD FAB
+// ─────────────────────────────────────────────
+class _UploadFAB extends StatefulWidget {
+  final String phone;
+
+  const _UploadFAB({required this.phone});
+
+  @override
+  State<_UploadFAB> createState() => _UploadFABState();
+}
+
+class _UploadFABState extends State<_UploadFAB>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _tapCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _tapCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 80),
+      lowerBound: 0.95,
+      upperBound: 1.0,
+      value: 1.0,
+    );
+  }
+
+  @override
+  void dispose() {
+    _tapCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) {
+        HapticFeedback.lightImpact();
+        _tapCtrl.reverse();
+      },
+      onTapUp: (_) {
+        _tapCtrl.forward();
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => UploadProductScreen(phone: widget.phone),
+          ),
+        );
+      },
+      onTapCancel: () => _tapCtrl.forward(),
+      child: ScaleTransition(
+        scale: _tapCtrl,
+        child: Container(
+          width: 160,
+          height: 52,
+          decoration: BoxDecoration(
+            color: const Color(0xFF1E3A8A),
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x4D1E3A8A),
+                blurRadius: 16,
+                offset: Offset(0, 6),
+              ),
+              BoxShadow(
+                color: Color(0x261E3A8A),
+                blurRadius: 6,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          child: const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.add_rounded, color: Colors.white, size: 20),
+              SizedBox(width: 8),
+              Text(
+                'Add Product',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontFamily: 'Nunito',
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            children: ProductModel.sampleProducts
-                .map<Widget>((p) => ProductTile(product: p))
-                .toList(),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
