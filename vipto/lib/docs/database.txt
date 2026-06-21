@@ -1,0 +1,103 @@
+FIRESTORE DATABASE STRUCTURE (ALL FIELDS AS STRING FOR MVP)
+
+---
+
+COLLECTION: users
+
+userId (auto)
+name: "Ayush"
+phone: "+919876543210"
+role: "buyer"  // or "seller"
+createdAt: "2026-05-04T19:00:00"
+location:
+lat: "18.5204"
+lng: "73.8567"
+
+---
+
+COLLECTION: shops
+
+shopId (auto)
+shopName: "Ramesh Store"
+ownerId: "USER_ID"
+phone: "+9198XXXXXXX"
+address: "FC Road, Pune"
+category: "clothing"
+isVerified: "true"
+createdAt: "2026-05-04T19:05:00"
+location:
+lat: "18.5204"
+lng: "73.8567"
+
+---
+
+COLLECTION: products
+
+productId (auto)
+shopId: "SHOP_ID"
+imageUrl: "https://dummyimage.com/300"
+name: "T-shirt"
+category: "clothing"
+price: "499"
+createdAt: "2026-05-04T19:10:00"
+
+---
+
+COLLECTION: requests
+
+requestId (auto)
+productId: "PRODUCT_ID"
+shopId: "SHOP_ID"
+userId: "USER_ID"
+
+status: "pending"   // pending | confirmed | rejected
+
+buyerPhone: "+919876543210"
+
+createdAt: "2026-05-04T19:15:00"
+respondedAt: ""   // empty until seller responds
+
+---
+
+RELATION FLOW
+
+users.userId → shops.ownerId
+shops.shopId → products.shopId
+products.productId → requests.productId
+users.userId → requests.userId
+
+---
+
+STATUS VALUES
+
+"pending"
+"confirmed"
+"rejected"
+
+---
+
+IMPORTANT NOTES
+
+* All fields are STRING (even numbers, boolean, timestamps)
+* location.lat & location.lng are STRING
+* isVerified is STRING ("true"/"false")
+* price is STRING ("499")
+* timestamps stored as ISO string format
+
+---
+
+MVP RULE
+
+Keep only:
+users
+shops
+products
+requests
+
+Avoid:
+
+* inventory
+* payments
+* complex relations
+
+---

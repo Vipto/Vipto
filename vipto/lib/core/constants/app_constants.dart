@@ -17,6 +17,7 @@ class AppConstants {
   static const String keyUserId = 'userId';
   static const String keyUserName = 'userName';
   static const String keyUserPhone = 'userPhone';
+  static const String keyRecentSearches = 'recentSearches';
 
   // Request statuses
   static const String statusPending = 'pending';
