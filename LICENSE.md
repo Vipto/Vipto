@@ -1,236 +1,300 @@
-# VIPTO PROPRIETARY SOFTWARE LICENSE AND INTELLECTUAL PROPERTY NOTICE
+# LICENSE
 
-Copyright © 2026 Ayush Vaidya.
+## Vipto Open Source Licensing Guide
 
-All Rights Reserved.
+### Introduction
 
----
+Welcome to the Vipto project.
 
-## 1. PREAMBLE
+Vipto is committed to building software that is open, accessible, collaborative, and beneficial to the broader developer community. This document explains the licensing model used by the project, how contributors and users may interact with the codebase, and what rights and responsibilities accompany the use of the software.
 
-This Proprietary Software License Agreement ("License") governs all access to, use of, modification of, contribution to, distribution of, review of, interaction with, or participation in the software project known as "Vipto," together with all associated source code, object code, software components, databases, interfaces, documentation, designs, trademarks, trade names, concepts, business logic, algorithms, workflows, data structures, architecture, visual assets, product specifications, technical documentation, business plans, and all related intellectual property, whether existing now or developed in the future (collectively, the "Project").
+The purpose of this document is to provide clarity and transparency for developers, organizations, contributors, researchers, students, and businesses who may wish to use, modify, distribute, or contribute to Vipto.
 
-The Project is the sole and exclusive property of Ayush Vaidya ("Owner").
-
-By accessing, cloning, downloading, viewing, contributing to, testing, reviewing, discussing, or otherwise interacting with the Project, any individual, organization, entity, contractor, contributor, collaborator, advisor, consultant, volunteer, student, employee, partner, or third party ("Participant") expressly acknowledges and agrees to be bound by the terms contained herein.
-
-If a Participant does not agree to every provision of this License, such Participant must immediately cease all access to and interaction with the Project.
+This document is intended to supplement the official MIT License included below. In the event of any conflict between explanatory text and the legal license text, the legal license text shall take precedence.
 
 ---
 
-## 2. OWNERSHIP OF INTELLECTUAL PROPERTY
+## Project Philosophy
 
-The Project, including all present and future modifications, revisions, enhancements, derivative works, updates, improvements, documentation, designs, ideas, concepts, methodologies, inventions, discoveries, and associated materials, shall remain the sole and exclusive property of the Owner.
+Vipto is developed with the belief that innovation grows faster when knowledge is shared openly.
 
-Nothing contained within this License shall be interpreted, construed, or implied as granting any ownership interest, co-ownership interest, partnership interest, equity stake, shareholder rights, founder status, co-founder status, revenue participation rights, licensing rights, intellectual property rights, trademark rights, patent rights, moral rights, or other proprietary interest to any Participant.
+Open-source software enables:
 
-All rights not expressly granted are reserved exclusively by the Owner.
+* Faster innovation
+* Community-driven development
+* Transparency
+* Security through visibility
+* Educational opportunities
+* Startup experimentation
+* Research collaboration
 
----
+By releasing Vipto under the MIT License, the maintainers intend to maximize accessibility and encourage adoption across educational, personal, commercial, and enterprise environments.
 
-## 3. CONTRIBUTIONS AND ASSIGNMENT OF RIGHTS
-
-Any contribution submitted to the Project, including but not limited to:
-
-* Source code
-* Software modules
-* Pull requests
-* Bug fixes
-* Feature implementations
-* Documentation
-* Designs
-* User interface elements
-* Product ideas
-* Business suggestions
-* Technical recommendations
-* Research findings
-* Architectural proposals
-* Algorithms
-* Models
-* Test cases
-* Data structures
-* Written materials
-
-shall be deemed a "Contribution."
-
-By making a Contribution, the Contributor irrevocably assigns, transfers, conveys, and relinquishes to the Owner all worldwide rights, title, and interest in and to such Contribution, including all intellectual property rights associated therewith.
-
-Such assignment shall be perpetual, exclusive, worldwide, transferable, sublicensable, royalty-free, and irrevocable.
-
-The Contributor acknowledges that no ownership interest is created through contribution.
+The project welcomes participation from developers of all backgrounds and experience levels.
 
 ---
 
-## 4. NO EQUITY, PARTNERSHIP, OR CO-FOUNDER STATUS
+## Why MIT License
 
-Participation in the Project shall not create, imply, establish, or be interpreted as creating:
+The MIT License was selected because it is one of the most permissive and widely adopted open-source licenses.
 
-* A partnership
-* A joint venture
-* An agency relationship
-* An employment relationship
-* A fiduciary relationship
-* A co-founder relationship
-* An equity interest
-* A shareholder interest
-* A profit-sharing arrangement
-* A revenue-sharing arrangement
-* Any entitlement to future ownership
+Benefits include:
 
-No Participant shall assert any claim that contribution volume, contribution quality, project involvement, advisory participation, strategic assistance, technical leadership, or collaborative engagement creates ownership rights in the Project.
+* Commercial use allowed
+* Private use allowed
+* Modification allowed
+* Distribution allowed
+* Sublicensing allowed
+* Enterprise adoption friendly
+* Minimal compliance requirements
 
-Any equity, ownership, partnership, employment, compensation, or commercial arrangement must be established exclusively through a separate written agreement executed by the Owner.
+This licensing model enables developers and organizations to integrate Vipto into a wide variety of products and services without significant legal complexity.
 
 ---
 
-## 5. RESTRICTIONS ON USE
+## Definitions
 
-Except where expressly authorized in writing by the Owner, Participants shall not:
+For the purposes of this document:
 
-* Reproduce the Project
-* Redistribute the Project
-* Commercialize the Project
-* Sell the Project
-* License the Project
-* Sublicense the Project
-* Publish derivative versions
-* Rebrand the Project
-* Reverse engineer proprietary business logic
-* Remove ownership notices
-* Create competing versions using proprietary Project assets
-* Represent themselves as owners of the Project
+### Project
 
-Any unauthorized activity shall constitute a material violation of this License.
+The term "Project" refers to the Vipto source code, documentation, assets, examples, tooling, scripts, configuration files, and related materials.
 
----
+### Maintainers
 
-## 6. CONFIDENTIAL INFORMATION
+Maintainers are individuals or organizations responsible for managing and overseeing development of the project.
 
-Participants may gain access to information that is confidential, proprietary, commercially sensitive, or otherwise non-public.
+### Contributors
 
-Confidential Information includes but is not limited to:
+Contributors are individuals who submit bug reports, documentation updates, code changes, feature proposals, translations, design improvements, testing feedback, or any other form of contribution.
 
-* Business strategies
-* Roadmaps
-* Product plans
-* Revenue models
-* Investor materials
-* Technical architecture
-* Internal documentation
-* Research materials
-* User analytics
-* Market analysis
-* Future feature plans
+### Users
 
-Participants shall maintain strict confidentiality regarding such information.
+Users are individuals or organizations utilizing the project in any capacity.
 
-Confidential Information may not be disclosed, copied, reproduced, distributed, or used for any purpose other than participation in the Project.
+### Software
+
+The Software refers to all code and associated materials contained within the Vipto repository.
 
 ---
 
-## 7. TRADEMARKS AND BRAND IDENTITY
+## Permitted Uses
 
-The names "Vipto," associated logos, branding elements, domain names, visual identities, slogans, marketing assets, and related brand materials are proprietary assets of the Owner.
+Subject to compliance with the MIT License, users may:
 
-No rights are granted to use any trademark, trade dress, service mark, logo, brand identifier, or marketing asset without prior written authorization.
+* Use the software for personal projects.
+* Use the software for academic research.
+* Use the software in commercial products.
+* Modify the source code.
+* Distribute modified versions.
+* Sell products incorporating the software.
+* Integrate the software into enterprise systems.
+* Use the software internally within organizations.
 
----
-
-## 8. DERIVATIVE WORKS
-
-Any derivative work created from the Project or based substantially upon the Project shall remain subject to the ownership rights of the Owner to the fullest extent permitted by law.
-
-Participants shall not claim independent ownership over derivative works developed using substantial portions of Project materials.
-
----
-
-## 9. WAIVER OF CLAIMS
-
-Participants expressly waive, release, and relinquish any present or future claim relating to:
-
-* Ownership
-* Equity
-* Co-founder status
-* Compensation
-* Royalties
-* Revenue participation
-* Intellectual property interests
-* Licensing interests
-* Partnership interests
-
-arising solely from participation in the Project.
+No additional permission is required.
 
 ---
 
-## 10. TERMINATION
+## Commercial Usage
 
-The Owner reserves the unrestricted right to:
+Commercial usage is explicitly permitted.
 
-* Remove contributors
-* Revoke repository access
-* Reject contributions
-* Modify project structure
-* Change governance policies
-* Discontinue collaboration
+Examples include:
 
-at any time and for any reason without notice.
+* SaaS platforms
+* Mobile applications
+* Enterprise systems
+* Internal company tools
+* Consulting projects
+* Client work
+* Startup products
+* Educational platforms
 
-Termination shall not affect ownership rights already assigned to the Owner.
+Organizations may monetize products that incorporate Vipto without paying royalties.
 
 ---
 
-## 11. DISCLAIMER OF WARRANTIES
+## Modification Rights
 
-The Project is provided on an "AS IS" and "AS AVAILABLE" basis.
+Users may modify the software to suit their specific needs.
 
-The Owner disclaims all warranties, express or implied, including but not limited to:
+Examples include:
 
-* Merchantability
+* Adding new features
+* Fixing bugs
+* Improving performance
+* Changing branding
+* Altering architecture
+* Replacing dependencies
+* Integrating proprietary systems
+
+Modified versions may be distributed under terms consistent with the MIT License.
+
+---
+
+## Distribution Rights
+
+Users may distribute:
+
+* Original versions
+* Modified versions
+* Compiled versions
+* Bundled versions
+* Forked repositories
+
+The original copyright notice and license notice must remain included.
+
+---
+
+## Attribution Requirements
+
+The primary requirement of the MIT License is preservation of attribution.
+
+Users distributing the software must include:
+
+* Copyright notice
+* MIT license text
+
+This ensures proper acknowledgment of the project's creators and contributors.
+
+---
+
+## No Warranty
+
+The software is provided without warranties.
+
+This includes but is not limited to:
+
+* Performance guarantees
+* Reliability guarantees
+* Security guarantees
+* Availability guarantees
+* Compatibility guarantees
 * Fitness for a particular purpose
-* Non-infringement
-* Reliability
-* Availability
-* Accuracy
 
-The Owner makes no guarantee regarding the performance or suitability of the Project.
+Users assume responsibility for evaluating suitability for their specific use cases.
 
 ---
 
-## 12. LIMITATION OF LIABILITY
+## Limitation of Liability
 
-To the maximum extent permitted by applicable law, the Owner shall not be liable for any direct, indirect, incidental, consequential, special, punitive, or exemplary damages arising out of or related to participation in the Project.
+The maintainers shall not be liable for:
 
----
+* Data loss
+* Revenue loss
+* Service interruption
+* Security incidents
+* Business disruption
+* Indirect damages
+* Consequential damages
 
-## 13. RESERVATION OF RIGHTS
-
-The Owner expressly reserves all legal, commercial, intellectual property, licensing, branding, operational, and strategic rights relating to the Project.
-
-No provision of this License shall be interpreted as limiting such rights.
-
----
-
-## 14. ENTIRE AGREEMENT
-
-This License constitutes the entire understanding regarding participation in the Project and supersedes all prior verbal discussions, informal understandings, emails, messages, or representations relating to ownership and participation.
+Use of the software is at the user's own risk.
 
 ---
 
-## 15. ACKNOWLEDGMENT
+## Security Responsibilities
 
-By accessing, cloning, viewing, contributing to, or otherwise participating in the Project, each Participant acknowledges that:
+Users are encouraged to:
 
-1. The Project is solely owned by Ayush Vaidya.
-2. Contributions do not create ownership rights.
-3. Contributions do not create equity rights.
-4. Contributions do not create co-founder status.
-5. Contributions are assigned to the Owner.
-6. The Owner retains exclusive control over the Project and all associated intellectual property.
+* Review source code before deployment.
+* Keep dependencies updated.
+* Conduct security audits.
+* Follow secure development practices.
+* Monitor production environments.
 
-PROJECT OWNER
+Security is a shared responsibility between maintainers and users.
 
-Ayush Vaidya
+---
 
-Vipto
+## Third-Party Dependencies
 
-All Rights Reserved.
+Vipto may depend on external libraries and services.
+
+Each dependency may be governed by its own license.
+
+Users are responsible for ensuring compliance with applicable third-party licenses.
+
+Examples include:
+
+* Flutter packages
+* Firebase SDKs
+* Cloud APIs
+* Analytics services
+* Authentication providers
+
+---
+
+## Community Expectations
+
+The project values:
+
+* Respect
+* Collaboration
+* Professionalism
+* Transparency
+* Constructive feedback
+* Inclusive participation
+
+Contributors are encouraged to engage positively with the community.
+
+---
+
+## Educational Usage
+
+Students, researchers, and educators are encouraged to use Vipto for:
+
+* Coursework
+* Academic projects
+* Research initiatives
+* Teaching demonstrations
+* Hackathons
+
+The maintainers support educational use and experimentation.
+
+---
+
+## Trademark Policy
+
+The MIT License grants rights to the software but does not automatically grant trademark rights.
+
+Project names, logos, branding assets, and trademarks may remain subject to separate policies.
+
+Users should avoid implying official endorsement without authorization.
+
+---
+
+## Future Development
+
+The project may evolve over time through:
+
+* Feature additions
+* Architectural improvements
+* Security enhancements
+* Documentation updates
+* Community contributions
+
+The licensing model may only change according to applicable legal and repository governance procedures.
+
+---
+
+# Official MIT License
+
+Copyright (c) 2026 Vipto
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
