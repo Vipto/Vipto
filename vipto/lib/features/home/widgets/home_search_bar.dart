@@ -317,7 +317,7 @@ class _SearchClearButtonState extends State<_SearchClearButton> {
       curve: HomeMotion.press,
       child: IconButton(
         onPressed: widget.onClear,
-        onHighlightChanged: (value) => setState(() => _pressed = value),
+       // onHighlightChanged: (value) => setState(() => _pressed = value),
         icon: const Icon(Icons.close_rounded, size: 18),
         color: AppColorPalette.textSecondary,
         tooltip: 'Clear search',

@@ -94,31 +94,35 @@ class HomePinnedHeaderDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    return Material(
-      elevation: overlapsContent ? 2 : 0,
-      shadowColor: AppShadows.level2.first.color,
-      color: AppColorPalette.neutral50,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: HomeMotion.emphasized,
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: overlapsContent
-                  ? AppColorPalette.neutral200
-                  : AppColorPalette.neutral50,
+    assert(minExtent <= maxExtent);
+    return SizedBox(
+      height: maxExtent,
+      child: Material(
+        elevation: overlapsContent ? 2 : 0,
+        shadowColor: AppShadows.level2.first.color,
+        color: AppColorPalette.neutral50,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: HomeMotion.emphasized,
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: overlapsContent
+                    ? AppColorPalette.neutral200
+                    : AppColorPalette.neutral50,
+              ),
             ),
           ),
-        ),
-        child: HomePinnedHeader(
-          searchController: searchController,
-          searchFocusNode: searchFocusNode,
-          categories: categories,
-          selectedCategory: selectedCategory,
-          onCategorySelected: onCategorySelected,
-          onSearchSubmitted: onSearchSubmitted,
-          onSearchClear: onSearchClear,
-          onSearchFocusChanged: onSearchFocusChanged,
+          child: HomePinnedHeader(
+            searchController: searchController,
+            searchFocusNode: searchFocusNode,
+            categories: categories,
+            selectedCategory: selectedCategory,
+            onCategorySelected: onCategorySelected,
+            onSearchSubmitted: onSearchSubmitted,
+            onSearchClear: onSearchClear,
+            onSearchFocusChanged: onSearchFocusChanged,
+          ),
         ),
       ),
     );

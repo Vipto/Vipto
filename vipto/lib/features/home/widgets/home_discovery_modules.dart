@@ -454,6 +454,7 @@ class _PopularNearbyStage extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.only(right: AppSpacing.lg),
+        shrinkWrap: true,
         children: [
           _FeaturedDiscoveryCard(item: featured),
           if (secondary.isNotEmpty) ...[
@@ -794,6 +795,7 @@ class _HorizontalProductRail extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.only(right: AppSpacing.lg),
+        shrinkWrap: true,
         itemCount: products.length,
         separatorBuilder: (_, index) => const SizedBox(width: AppSpacing.md),
         itemBuilder: (context, index) {
@@ -1087,6 +1089,7 @@ class _TrendingCategoryRail extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.only(right: AppSpacing.lg),
+        shrinkWrap: true,
         itemCount: categories.length,
         separatorBuilder: (_, index) => const SizedBox(width: AppSpacing.md),
         itemBuilder: (context, index) {

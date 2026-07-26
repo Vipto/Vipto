@@ -70,7 +70,9 @@ class _RequestsScreenState extends State<RequestsScreen> {
                     ? _NotLoggedIn(onLogin: () async {
                         await showLoginBottomSheet(context, onSuccess: _checkAuth);
                       })
-                    : _RequestsList(userId: _userId!),
+                    : (_userId != null
+                        ? _RequestsList(userId: _userId!)
+                        : const Center(child: Text('User not found'))),
           ),
         ],
       ),

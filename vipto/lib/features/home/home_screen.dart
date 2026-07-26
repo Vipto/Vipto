@@ -275,7 +275,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildErrorState() {
     return HomeErrorStateView(
-      message: _error!,
+      message: _error ?? 'Failed to load products',
       onRetry: () => _loadProducts(),
     );
   }

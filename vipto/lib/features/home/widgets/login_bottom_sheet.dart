@@ -32,7 +32,8 @@ class _LoginBottomSheetState extends State<LoginBottomSheet> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    final formState = _formKey.currentState;
+    if (formState == null || !formState.validate()) return;
 
     setState(() => _loading = true);
 
