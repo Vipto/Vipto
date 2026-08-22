@@ -9,7 +9,45 @@
       "client_info": {
         "mobilesdk_app_id": "1:878020037425:android:b33f11dbaf79438700fe10",
         "android_client_info": {
-          "package_name": "com.example.vipto"
+          "package_name": "com.example.vipto_seller"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAlVBukYElwFSeogUJa30kZU36JpanS5Jw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:878020037425:android:ab750d5074904ae600fe10",
+        "android_client_info": {
+          "package_name": "com.vipto.seller"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAlVBukYElwFSeogUJa30kZU36JpanS5Jw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:878020037425:android:b14b837bc5c3e8dc00fe10",
+        "android_client_info": {
+          "package_name": "com.vipto.user"
         }
       },
       "oauth_client": [],
