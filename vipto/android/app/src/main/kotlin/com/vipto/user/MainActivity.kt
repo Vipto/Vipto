@@ -1,4 +1,4 @@
-package com.example.vipto_seller
+package com.vipto.user
 
 import io.flutter.embedding.android.FlutterActivity
 

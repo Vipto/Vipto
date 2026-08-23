@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/routes/app_routes.dart';
 import '../../core/widgets/vipto_widgets.dart';
 import '../../services/session_service.dart';
 import '../home/widgets/login_bottom_sheet.dart';
@@ -190,13 +191,30 @@ class _LoggedInProfile extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: AppColors.vBorderLight, width: 0.5),
           ),
-          child: Column(
-            children: [
-              _InfoRow(icon: Icons.info_rounded, label: 'Version', value: '1.0.0'),
-              const Divider(color: AppColors.vBorderLight, height: 20),
-              _InfoRow(icon: Icons.store_rounded, label: 'App', value: 'Vipto Customer'),
-            ],
-          ),
+              child: Column(
+                children: [
+                _InfoRow(icon: Icons.info_rounded, label: 'Version', value: '1.0.0'),
+                const Divider(color: AppColors.vBorderLight, height: 20),
+                _InfoRow(icon: Icons.store_rounded, label: 'App', value: 'Vipto Customer'),
+                const Divider(color: AppColors.vBorderLight, height: 20),
+                // Privacy Policy link
+                InkWell(
+                  onTap: () => Navigator.pushNamed(context, AppRoutes.privacyPolicy),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      children: const [
+                        Icon(Icons.privacy_tip_rounded, size: 14, color: AppColors.vSub),
+                        SizedBox(width: 10),
+                        Text('Privacy Policy', style: TextStyle(fontSize: 13, color: AppColors.vSub)),
+                        Spacer(),
+                        Icon(Icons.arrow_forward_ios, size: 12, color: AppColors.vSub),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
         ),
 
         const SizedBox(height: 24),

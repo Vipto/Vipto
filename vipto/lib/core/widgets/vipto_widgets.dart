@@ -1,42 +1,54 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import '../theme/app_theme.dart';
+import '../theme/tokens.dart';
 
 // ─── Snackbar ────────────────────────────────────────────────────────────────
-
+/// Premium toast notification with semantic color support
 class ViptoSnackbar {
   static void show(
     BuildContext context, {
     required String message,
     bool isSuccess = true,
     bool isError = false,
+    Duration duration = const Duration(seconds: 3),
   }) {
-    final color = isError
-        ? AppColors.vRed
+    final backgroundColor = isError
+        ? AppColorPalette.error500
         : isSuccess
-            ? AppColors.vGreen
-            : AppColors.vSub;
+            ? AppColorPalette.success500
+            : AppColorPalette.neutral500;
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message, style: const TextStyle(color: Colors.white, fontSize: 13)),
-        backgroundColor: color,
+        content: Text(
+          message,
+          style: AppTypography.body.copyWith(color: Colors.white),
+        ),
+        backgroundColor: backgroundColor,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        margin: const EdgeInsets.all(12),
-        duration: const Duration(seconds: 2),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        margin: const EdgeInsets.all(AppSpacing.lg),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.lg,
+        ),
+        elevation: 16,
+        duration: duration,
       ),
     );
   }
 }
 
 // ─── Primary Button ──────────────────────────────────────────────────────────
-
-class ViptoPrimaryButton extends StatelessWidget {
+/// Premium primary CTA button with loading and icon support
+class ViptoPrimaryButton extends StatefulWidget {
   final String label;
   final VoidCallback? onTap;
   final bool isLoading;
   final IconData? icon;
+  final bool isFullWidth;
 
   const ViptoPrimaryButton({
     super.key,
@@ -44,45 +56,92 @@ class ViptoPrimaryButton extends StatelessWidget {
     this.onTap,
     this.isLoading = false,
     this.icon,
+    this.isFullWidth = true,
   });
 
   @override
+  State<ViptoPrimaryButton> createState() => _ViptoPrimaryButtonState();
+}
+
+class _ViptoPrimaryButtonState extends State<ViptoPrimaryButton>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _scaleController;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _scaleController = AnimationController(
+      duration: AppAnimations.ultraFast,
+      vsync: this,
+    );
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.96).animate(
+      CurvedAnimation(parent: _scaleController, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _scaleController.dispose();
+    super.dispose();
+  }
+
+  void _onTapDown(_) => _scaleController.forward();
+  void _onTapUp(_) => _scaleController.reverse();
+  void _onTapCancel() => _scaleController.reverse();
+
+  @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: ElevatedButton(
-        onPressed: isLoading ? null : onTap,
-        child: isLoading
-            ? const SizedBox(
-                height: 18,
-                width: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              )
-            : Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (icon != null) ...[
-                    Icon(icon, size: 16),
-                    const SizedBox(width: 8),
-                  ],
-                  Text(label),
-                ],
+    final buttonChild = widget.isLoading
+        ? SizedBox(
+            height: 18,
+            width: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              valueColor: AlwaysStoppedAnimation<Color>(
+                AppColorPalette.surface,
               ),
+            ),
+          )
+        : Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.icon != null) ...[
+                Icon(widget.icon, size: 18),
+                const SizedBox(width: AppSpacing.sm),
+              ],
+              Text(widget.label),
+            ],
+          );
+
+    final button = ScaleTransition(
+      scale: _scaleAnimation,
+      child: GestureDetector(
+        onTapDown: widget.isLoading ? null : _onTapDown,
+        onTapUp: widget.isLoading ? null : _onTapUp,
+        onTapCancel: widget.isLoading ? null : _onTapCancel,
+        child: ElevatedButton(
+          onPressed: widget.isLoading ? null : widget.onTap,
+          child: buttonChild,
+        ),
       ),
     );
+
+    return widget.isFullWidth
+        ? SizedBox(width: double.infinity, child: button)
+        : button;
   }
 }
 
 // ─── Secondary Button ────────────────────────────────────────────────────────
-
-class ViptoSecondaryButton extends StatelessWidget {
+/// Outlined secondary button with customizable styling
+class ViptoSecondaryButton extends StatefulWidget {
   final String label;
   final VoidCallback? onTap;
   final IconData? icon;
   final Color? borderColor;
+  final bool isFullWidth;
 
   const ViptoSecondaryButton({
     super.key,
@@ -90,87 +149,209 @@ class ViptoSecondaryButton extends StatelessWidget {
     this.onTap,
     this.icon,
     this.borderColor,
+    this.isFullWidth = true,
   });
 
   @override
+  State<ViptoSecondaryButton> createState() => _ViptoSecondaryButtonState();
+}
+
+class _ViptoSecondaryButtonState extends State<ViptoSecondaryButton>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _scaleController;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _scaleController = AnimationController(
+      duration: AppAnimations.ultraFast,
+      vsync: this,
+    );
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.96).animate(
+      CurvedAnimation(parent: _scaleController, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _scaleController.dispose();
+    super.dispose();
+  }
+
+  void _onTapDown(_) => _scaleController.forward();
+  void _onTapUp(_) => _scaleController.reverse();
+  void _onTapCancel() => _scaleController.reverse();
+
+  @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: OutlinedButton(
-        onPressed: onTap,
-        style: OutlinedButton.styleFrom(
-          side: BorderSide(color: borderColor ?? AppColors.vBorderLight),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          foregroundColor: AppColors.vText,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 16),
-              const SizedBox(width: 8),
+    final borderColor =
+        widget.borderColor ?? AppColorPalette.neutral200;
+
+    final button = ScaleTransition(
+      scale: _scaleAnimation,
+      child: GestureDetector(
+        onTapDown: _onTapDown,
+        onTapUp: _onTapUp,
+        onTapCancel: _onTapCancel,
+        child: OutlinedButton(
+          onPressed: widget.onTap,
+          style: OutlinedButton.styleFrom(
+            side: BorderSide(color: borderColor, width: 1),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            padding: const EdgeInsets.symmetric(
+              vertical: AppSpacing.lg,
+              horizontal: AppSpacing.lg,
+            ),
+            foregroundColor: AppColorPalette.textPrimary,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.icon != null) ...[
+                Icon(widget.icon, size: 18),
+                const SizedBox(width: AppSpacing.sm),
+              ],
+              Text(
+                widget.label,
+                style: AppTypography.labelLarge,
+              ),
             ],
-            Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-          ],
+          ),
         ),
       ),
     );
+
+    return widget.isFullWidth
+        ? SizedBox(width: double.infinity, child: button)
+        : button;
   }
 }
 
 // ─── Cached Image ─────────────────────────────────────────────────────────────
-
+/// Premium cached network image with fade-in animation and semantic placeholders
 class ViptoImage extends StatelessWidget {
   final String url;
   final double? width;
   final double? height;
   final double borderRadius;
   final BoxFit fit;
+  final String? semanticLabel;
 
   const ViptoImage({
     super.key,
     required this.url,
     this.width,
     this.height,
-    this.borderRadius = 12,
+    this.borderRadius = AppRadius.md,
     this.fit = BoxFit.cover,
+    this.semanticLabel,
   });
 
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(borderRadius),
-      child: CachedNetworkImage(
-        imageUrl: url,
-        width: width,
-        height: height,
-        fit: fit,
-        placeholder: (_, __) => Container(
-          width: width,
-          height: height,
-          color: AppColors.vSlate,
-          child: const Center(
-            child: SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.vBorderLight),
+  static int? _safeCacheDimension(double? value) {
+    if (value == null || !value.isFinite || value <= 0) return null;
+    return value.round();
+  }
+
+  bool _dimensionIsExpanding(double? value) =>
+      value != null && !value.isFinite;
+
+  Widget _loadingPlaceholder() {
+    if (_dimensionIsExpanding(width) || _dimensionIsExpanding(height)) {
+      return const ColoredBox(
+        color: AppColorPalette.neutral100,
+        child: Center(
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            valueColor: AlwaysStoppedAnimation<Color>(
+              AppColorPalette.neutral300,
             ),
           ),
         ),
-        errorWidget: (_, __, ___) => Container(
-          width: width,
-          height: height,
-          color: AppColors.vSlate,
-          child: const Icon(Icons.image_not_supported_rounded, color: AppColors.vBorderLight, size: 28),
+      );
+    }
+
+    return Container(
+      width: width,
+      height: height,
+      color: AppColorPalette.neutral100,
+      child: Center(
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          valueColor: AlwaysStoppedAnimation<Color>(
+            AppColorPalette.neutral300,
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _errorPlaceholder() {
+    if (_dimensionIsExpanding(width) || _dimensionIsExpanding(height)) {
+      return const ColoredBox(
+        color: AppColorPalette.neutral100,
+        child: Center(
+          child: Icon(
+            Icons.image_not_supported_rounded,
+            color: AppColorPalette.neutral400,
+            size: 28,
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      width: width,
+      height: height,
+      color: AppColorPalette.neutral100,
+      child: Center(
+        child: Icon(
+          Icons.image_not_supported_rounded,
+          color: AppColorPalette.neutral400,
+          size: 28,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final resolvedWidth = _dimensionIsExpanding(width) ? null : width;
+    final resolvedHeight = _dimensionIsExpanding(height) ? null : height;
+
+    final image = CachedNetworkImage(
+      imageUrl: url,
+      width: resolvedWidth,
+      height: resolvedHeight,
+      fit: fit,
+      fadeInDuration: AppAnimations.normal,
+      fadeOutDuration: AppAnimations.fast,
+      placeholder: (_, __) => _loadingPlaceholder(),
+      errorWidget: (_, __, ___) => _errorPlaceholder(),
+      memCacheHeight: _safeCacheDimension(resolvedHeight),
+      memCacheWidth: _safeCacheDimension(resolvedWidth),
+    );
+
+    final child = (_dimensionIsExpanding(width) || _dimensionIsExpanding(height))
+        ? SizedBox(
+            width: width,
+            height: height,
+            child: image,
+          )
+        : image;
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(borderRadius),
+      child: child,
     );
   }
 }
 
 // ─── Shimmer Card ─────────────────────────────────────────────────────────────
-
+/// Premium loading skeleton with smooth pulsing animation
 class ShimmerBox extends StatefulWidget {
   final double width;
   final double height;
@@ -180,14 +361,15 @@ class ShimmerBox extends StatefulWidget {
     super.key,
     required this.width,
     required this.height,
-    this.borderRadius = 8,
+    this.borderRadius = AppRadius.sm,
   });
 
   @override
   State<ShimmerBox> createState() => _ShimmerBoxState();
 }
 
-class _ShimmerBoxState extends State<ShimmerBox> with SingleTickerProviderStateMixin {
+class _ShimmerBoxState extends State<ShimmerBox>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _animation;
 
@@ -198,7 +380,10 @@ class _ShimmerBoxState extends State<ShimmerBox> with SingleTickerProviderStateM
       duration: const Duration(milliseconds: 1200),
       vsync: this,
     )..repeat(reverse: true);
-    _animation = Tween<double>(begin: 0.4, end: 1.0).animate(_controller);
+    _animation =
+        Tween<double>(begin: 0.4, end: 1.0).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+    );
   }
 
   @override
@@ -217,7 +402,7 @@ class _ShimmerBoxState extends State<ShimmerBox> with SingleTickerProviderStateM
           width: widget.width,
           height: widget.height,
           decoration: BoxDecoration(
-            color: AppColors.vBorderLight,
+            color: AppColorPalette.neutral200,
             borderRadius: BorderRadius.circular(widget.borderRadius),
           ),
         ),
@@ -227,7 +412,7 @@ class _ShimmerBoxState extends State<ShimmerBox> with SingleTickerProviderStateM
 }
 
 // ─── Product Shimmer Card ─────────────────────────────────────────────────────
-
+/// Loading skeleton for product grid items
 class ProductShimmerCard extends StatelessWidget {
   const ProductShimmerCard({super.key});
 
@@ -235,24 +420,51 @@ class ProductShimmerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.vBorderLight, width: 0.5),
+        color: AppColorPalette.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(
+          color: AppColorPalette.neutral200,
+          width: 1,
+        ),
+        boxShadow: AppShadows.level2,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ShimmerBox(width: double.infinity, height: 140, borderRadius: 14),
-          const Padding(
-            padding: EdgeInsets.all(10),
+          // Image skeleton
+          ClipRRect(
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(AppRadius.lg),
+            ),
+            child: ShimmerBox(
+              width: double.infinity,
+              height: 140,
+              borderRadius: AppRadius.lg,
+            ),
+          ),
+          // Content skeleton
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ShimmerBox(width: 100, height: 12),
-                SizedBox(height: 6),
-                ShimmerBox(width: 70, height: 10),
-                SizedBox(height: 6),
-                ShimmerBox(width: 50, height: 10),
+                ShimmerBox(
+                  width: 120,
+                  height: 14,
+                  borderRadius: AppRadius.sm,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                ShimmerBox(
+                  width: 90,
+                  height: 12,
+                  borderRadius: AppRadius.sm,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                ShimmerBox(
+                  width: 70,
+                  height: 12,
+                  borderRadius: AppRadius.sm,
+                ),
               ],
             ),
           ),
@@ -263,7 +475,7 @@ class ProductShimmerCard extends StatelessWidget {
 }
 
 // ─── Status Badge ─────────────────────────────────────────────────────────────
-
+/// Request status indicator with semantic coloring
 class StatusBadge extends StatelessWidget {
   final String status;
 
@@ -271,62 +483,81 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color bg;
-    Color textColor;
-    String label;
+    late Map<String, Color> colors;
+    late String label;
 
     switch (status.toLowerCase()) {
       case 'confirmed':
-        bg = AppColors.vGreenLight;
-        textColor = AppColors.vGreenDark;
+        colors = AppComponentColors.statusConfirmed;
         label = 'Confirmed';
         break;
       case 'rejected':
-        bg = const Color(0xFFFEE2E2);
-        textColor = AppColors.vRed;
+        colors = AppComponentColors.statusRejected;
         label = 'Rejected';
         break;
       default:
-        bg = AppColors.vBluePale;
-        textColor = AppColors.vBlue;
+        colors = AppComponentColors.statusPending;
         label = 'Pending';
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.xs,
+      ),
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(100),
+        color: colors['background'],
+        borderRadius: BorderRadius.circular(AppRadius.full),
+        border: Border.all(
+          color: colors['background']!.withOpacity(0.5),
+          width: 1,
+        ),
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: textColor),
+        style: AppTypography.labelSmall.copyWith(
+          color: colors['text'],
+        ),
       ),
     );
   }
 }
 
 // ─── Verified Badge ───────────────────────────────────────────────────────────
-
+/// Modern verified store indicator
 class VerifiedBadge extends StatelessWidget {
   const VerifiedBadge({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      decoration: BoxDecoration(
-        color: AppColors.vGreenLight,
-        borderRadius: BorderRadius.circular(6),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.xs,
       ),
-      child: const Row(
+      decoration: BoxDecoration(
+        color: AppComponentColors.badgeSuccess['background'],
+        borderRadius: BorderRadius.circular(AppRadius.full),
+        border: Border.all(
+          color: AppComponentColors.badgeSuccess['border']!,
+          width: 1,
+        ),
+        boxShadow: AppShadows.level1,
+      ),
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.verified_rounded, size: 10, color: AppColors.vGreen),
-          SizedBox(width: 3),
+          Icon(
+            Icons.check_circle_rounded,
+            size: 14,
+            color: AppComponentColors.badgeSuccess['text'],
+          ),
+          const SizedBox(width: AppSpacing.xs),
           Text(
             'Verified',
-            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: AppColors.vGreenDark),
+            style: AppTypography.labelSmall.copyWith(
+              color: AppComponentColors.badgeSuccess['text'],
+            ),
           ),
         ],
       ),
@@ -335,7 +566,7 @@ class VerifiedBadge extends StatelessWidget {
 }
 
 // ─── Empty State ──────────────────────────────────────────────────────────────
-
+/// Premium empty state placeholder with icon, messaging, and CTA
 class EmptyState extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -356,34 +587,57 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(AppSpacing.xxxl),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            // Icon container
             Container(
-              width: 72,
-              height: 72,
+              width: 80,
+              height: 80,
               decoration: BoxDecoration(
-                color: AppColors.vSlate,
-                borderRadius: BorderRadius.circular(20),
+                color: AppColorPalette.neutral100,
+                borderRadius: BorderRadius.circular(AppRadius.xl),
+                boxShadow: AppShadows.level1,
               ),
-              child: Icon(icon, size: 32, color: AppColors.vSub),
+              child: Icon(
+                icon,
+                size: 40,
+                color: AppColorPalette.neutral400,
+              ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.xl),
+
+            // Title
             Text(
               title,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.vText),
+              style: AppTypography.h3.copyWith(
+                color: AppColorPalette.textPrimary,
+              ),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.md),
+
+            // Subtitle
             Text(
               subtitle,
-              style: const TextStyle(fontSize: 13, color: AppColors.vSub),
+              style: AppTypography.body.copyWith(
+                color: AppColorPalette.textSecondary,
+                height: 1.6,
+              ),
               textAlign: TextAlign.center,
             ),
+
+            // CTA Button
             if (buttonLabel != null && onButton != null) ...[
-              const SizedBox(height: 20),
-              ElevatedButton(onPressed: onButton, child: Text(buttonLabel!)),
+              const SizedBox(height: AppSpacing.xxl),
+              SizedBox(
+                width: double.infinity,
+                child: ViptoPrimaryButton(
+                  label: buttonLabel!,
+                  onTap: onButton,
+                ),
+              ),
             ],
           ],
         ),

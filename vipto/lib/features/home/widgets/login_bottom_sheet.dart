@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/vipto_widgets.dart';
 
 import '../../../services/firestore_service.dart';
 import '../../../services/session_service.dart';
 import '../../../services/location_service.dart';
 
+/// Premium login form presented in a bottom sheet
 class LoginBottomSheet extends StatefulWidget {
   final VoidCallback onSuccess;
 
@@ -31,7 +32,8 @@ class _LoginBottomSheetState extends State<LoginBottomSheet> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    final formState = _formKey.currentState;
+    if (formState == null || !formState.validate()) return;
 
     setState(() => _loading = true);
 
@@ -59,7 +61,11 @@ class _LoginBottomSheetState extends State<LoginBottomSheet> {
       }
     } catch (e) {
       if (mounted) {
-        ViptoSnackbar.show(context, message: 'Something went wrong. Try again.', isError: true);
+        ViptoSnackbar.show(
+          context,
+          message: 'Something went wrong. Try again.',
+          isError: true,
+        );
         setState(() => _loading = false);
       }
     }
@@ -68,74 +74,114 @@ class _LoginBottomSheetState extends State<LoginBottomSheet> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: Container(
         decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          color: AppColorPalette.surface,
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.xl),
+          ),
         ),
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.xxl,
+          AppSpacing.lg,
+          AppSpacing.xxl,
+          AppSpacing.xxxl,
+        ),
         child: Form(
           key: _formKey,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Handle bar
               Center(
                 child: Container(
-                  width: 36,
+                  width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.vBorderLight,
-                    borderRadius: BorderRadius.circular(4),
+                    color: AppColorPalette.neutral200,
+                    borderRadius: BorderRadius.circular(AppRadius.xs),
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
-              const Text(
+              const SizedBox(height: AppSpacing.xxl),
+
+              // Heading
+              Text(
                 'Quick sign in',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.vText),
+                style: AppTypography.h3.copyWith(
+                  color: AppColorPalette.textPrimary,
+                ),
               ),
-              const SizedBox(height: 4),
-              const Text(
+              const SizedBox(height: AppSpacing.sm),
+
+              // Subtitle
+              Text(
                 'We need your info to process the request.',
-                style: TextStyle(fontSize: 12, color: AppColors.vSub),
+                style: AppTypography.body.copyWith(
+                  color: AppColorPalette.textSecondary,
+                ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.xxl),
+
+              // Name field
               TextFormField(
                 controller: _nameController,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
+                style: AppTypography.body,
+                decoration: InputDecoration(
                   hintText: 'Your name',
-                  prefixIcon: Icon(Icons.person_rounded, size: 18, color: AppColors.vSub),
+                  prefixIcon: const Icon(
+                    Icons.person_rounded,
+                    size: 20,
+                  ),
+                  filled: true,
+                  fillColor: AppColorPalette.neutral50,
                 ),
                 validator: (v) {
-                  if (v == null || v.trim().length < 2) return 'Enter your name';
+                  if (v == null || v.trim().length < 2) {
+                    return 'Enter your name';
+                  }
                   return null;
                 },
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.lg),
+
+              // Phone field
               TextFormField(
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 maxLength: 10,
-                decoration: const InputDecoration(
+                style: AppTypography.body,
+                decoration: InputDecoration(
                   hintText: 'Phone number (10 digits)',
-                  prefixIcon: Icon(Icons.phone_rounded, size: 18, color: AppColors.vSub),
+                  prefixIcon: const Icon(
+                    Icons.phone_rounded,
+                    size: 20,
+                  ),
                   prefixText: '+91 ',
                   counterText: '',
+                  filled: true,
+                  fillColor: AppColorPalette.neutral50,
                 ),
                 validator: (v) {
-                  if (v == null || v.trim().length != 10) return 'Enter valid 10-digit number';
+                  if (v == null || v.trim().length != 10) {
+                    return 'Enter valid 10-digit number';
+                  }
                   return null;
                 },
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.xxl),
+
+              // CTA button
               ViptoPrimaryButton(
-                label: 'Continue',
+                label: _loading ? 'Signing in...' : 'Continue',
                 isLoading: _loading,
-                onTap: _submit,
+                onTap: _loading ? null : _submit,
               ),
             ],
           ),
@@ -145,7 +191,11 @@ class _LoginBottomSheetState extends State<LoginBottomSheet> {
   }
 }
 
-Future<void> showLoginBottomSheet(BuildContext context, {required VoidCallback onSuccess}) {
+/// Show login bottom sheet
+Future<void> showLoginBottomSheet(
+  BuildContext context, {
+  required VoidCallback onSuccess,
+}) {
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
