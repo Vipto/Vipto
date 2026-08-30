@@ -96,20 +96,44 @@ class _UploadProductScreenState extends State<UploadProductScreen>
 
     try {
       final shopId = widget.phone;
+      debugPrint('Product upload started: ${_images.length} image(s).');
 
       for (int i = 0; i < _images.length; i++) {
         final imageFile = File(_images[i].path);
-        final imageUrl = await CloudinaryService.uploadImage(imageFile);
+        final productNumber = i + 1;
+        late final String imageUrl;
 
-        await FirebaseFirestore.instance.collection('products').add({
-          "shopId": shopId,
-          "imageUrl": imageUrl,
-          "name": "Product ${i + 1}",
-          "category": "",
-          "price": "",
-          "createdAt": DateTime.now().toIso8601String(),
-        });
+        try {
+          debugPrint('Product $productNumber: image upload started.');
+          imageUrl = await CloudinaryService.uploadImage(imageFile);
+          debugPrint('Product $productNumber: image upload succeeded.');
+        } catch (error, stackTrace) {
+          debugPrint(
+            'Product $productNumber: image upload failed: $error\n$stackTrace',
+          );
+          rethrow;
+        }
+
+        try {
+          debugPrint('Product $productNumber: Firestore write started.');
+          await FirebaseFirestore.instance.collection('products').add({
+            "shopId": shopId,
+            "imageUrl": imageUrl,
+            "name": "Product $productNumber",
+            "category": "",
+            "price": "",
+            "createdAt": DateTime.now().toIso8601String(),
+          });
+          debugPrint('Product $productNumber: Firestore write succeeded.');
+        } catch (error, stackTrace) {
+          debugPrint(
+            'Product $productNumber: Firestore write failed: $error\n$stackTrace',
+          );
+          rethrow;
+        }
       }
+
+      debugPrint('Product upload completed successfully.');
 
       if (!mounted) return;
 
@@ -127,10 +151,17 @@ class _UploadProductScreenState extends State<UploadProductScreen>
           content: Text("$uploadedCount products uploaded"),
         ),
       );
-    } catch (e) {
+    } catch (error, stackTrace) {
+      debugPrint('Product upload failed: $error\n$stackTrace');
+      if (!mounted) return;
+
       setState(() => _uploading = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Upload failed: $e")),
+        const SnackBar(
+          content: Text(
+            'Something went wrong while uploading your product. Please try again.',
+          ),
+        ),
       );
     }
   }
