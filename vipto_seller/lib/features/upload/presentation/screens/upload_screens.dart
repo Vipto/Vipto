@@ -4,9 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import 'package:vipto_seller/core/theme/app_theme.dart';
-import 'package:vipto_seller/core/widgets/vipto_button.dart';
+import 'package:vipto_seller/core/widgets/vipto_widgets.dart';
 import 'package:vipto_seller/core/services/cloudinary_service.dart';
+import 'package:vipto_seller/features/upload/presentation/screens/product_details_screen.dart';
 
 class UploadProductScreen extends StatefulWidget {
   final String phone;
@@ -27,23 +27,12 @@ class _UploadProductScreenState extends State<UploadProductScreen>
 
   bool _uploading = false;
 
-  late AnimationController _buttonCtrl;
   late AnimationController _headerCtrl;
-  late Animation<double> _buttonAnim;
   late Animation<double> _headerFade;
 
   @override
   void initState() {
     super.initState();
-    _buttonCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 80),
-      lowerBound: 0.97,
-      upperBound: 1.0,
-      value: 1.0,
-    );
-    _buttonAnim = _buttonCtrl;
-
     _headerCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 400),
@@ -54,7 +43,6 @@ class _UploadProductScreenState extends State<UploadProductScreen>
 
   @override
   void dispose() {
-    _buttonCtrl.dispose();
     _headerCtrl.dispose();
     super.dispose();
   }
@@ -89,48 +77,80 @@ class _UploadProductScreenState extends State<UploadProductScreen>
     setState(() => _images.removeAt(index));
   }
 
-  Future<void> _uploadProduct() async {
+  Future<void> _uploadDirect() async {
     if (_images.isEmpty) return;
 
     setState(() => _uploading = true);
 
     try {
       final shopId = widget.phone;
+      final imageFile = File(_images[0].path);
+      final imageUrl = await CloudinaryService.uploadImage(imageFile);
 
-      for (int i = 0; i < _images.length; i++) {
-        final imageFile = File(_images[i].path);
-        final imageUrl = await CloudinaryService.uploadImage(imageFile);
-
-        await FirebaseFirestore.instance.collection('products').add({
-          "shopId": shopId,
-          "imageUrl": imageUrl,
-          "name": "Product ${i + 1}",
-          "category": "",
-          "price": "",
-          "createdAt": DateTime.now().toIso8601String(),
-        });
-      }
+      await FirebaseFirestore.instance.collection('products').add({
+        "shopId": shopId,
+        "imageUrl": imageUrl,
+        "name": "",
+        "category": "",
+        "price": "",
+        "imageCount": _images.length.toString(),
+        "createdAt": DateTime.now().toIso8601String(),
+      });
 
       if (!mounted) return;
 
-      final uploadedCount = _images.length;
-
-      setState(() {
-        _uploading = false;
-        _images.clear();
-      });
+      setState(() => _uploading = false);
 
       Navigator.popUntil(context, (route) => route.isFirst);
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("$uploadedCount products uploaded"),
+      ViptoSnackbar.show(
+        context,
+        message: 'Product uploaded! Tap on it anytime to add details.',
+        isSuccess: true,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _uploading = false);
+      ViptoSnackbar.show(
+        context,
+        message: 'Upload failed: $e',
+        isError: true,
+      );
+    }
+  }
+
+  Future<void> _uploadWithDetails() async {
+    if (_images.isEmpty) return;
+
+    setState(() => _uploading = true);
+
+    try {
+      final shopId = widget.phone;
+      final imageFile = File(_images[0].path);
+      final imageUrl = await CloudinaryService.uploadImage(imageFile);
+
+      if (!mounted) return;
+
+      final count = _images.length;
+      setState(() => _uploading = false);
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ProductDetailsScreen(
+            shopId: shopId,
+            imageUrl: imageUrl,
+            imageCount: count,
+          ),
         ),
       );
     } catch (e) {
+      if (!mounted) return;
       setState(() => _uploading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Upload failed: $e")),
+      ViptoSnackbar.show(
+        context,
+        message: 'Upload failed: $e',
+        isError: true,
       );
     }
   }
@@ -193,12 +213,13 @@ class _UploadProductScreenState extends State<UploadProductScreen>
             ),
           ),
 
-          // ─── UPLOAD BUTTON ───
-          _UploadButton(
+          // ─── UPLOAD ACTION BAR ───
+          _UploadActionBar(
             uploading: _uploading,
             enabled: _images.isNotEmpty,
             count: _images.length,
-            onTap: _uploadProduct,
+            onDirectUpload: _uploadDirect,
+            onAddDetails: _uploadWithDetails,
           ),
         ],
       ),
@@ -813,26 +834,28 @@ class _EmptyImageHint extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────
-// UPLOAD BUTTON
+// UPLOAD ACTION BAR
 // ─────────────────────────────────────────────
-class _UploadButton extends StatefulWidget {
+class _UploadActionBar extends StatefulWidget {
   final bool uploading;
   final bool enabled;
   final int count;
-  final VoidCallback onTap;
+  final VoidCallback onDirectUpload;
+  final VoidCallback onAddDetails;
 
-  const _UploadButton({
+  const _UploadActionBar({
     required this.uploading,
     required this.enabled,
     required this.count,
-    required this.onTap,
+    required this.onDirectUpload,
+    required this.onAddDetails,
   });
 
   @override
-  State<_UploadButton> createState() => _UploadButtonState();
+  State<_UploadActionBar> createState() => _UploadActionBarState();
 }
 
-class _UploadButtonState extends State<_UploadButton>
+class _UploadActionBarState extends State<_UploadActionBar>
     with SingleTickerProviderStateMixin {
   late AnimationController _ctrl;
 
@@ -860,72 +883,135 @@ class _UploadButtonState extends State<_UploadButton>
 
     return Container(
       color: const Color(0xFFF4F6FB),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      child: GestureDetector(
-        onTapDown: isDisabled
-            ? null
-            : (_) {
-                HapticFeedback.lightImpact();
-                _ctrl.reverse();
-              },
-        onTapUp: isDisabled
-            ? null
-            : (_) {
-                _ctrl.forward();
-                widget.onTap();
-              },
-        onTapCancel: isDisabled ? null : () => _ctrl.forward(),
-        child: ScaleTransition(
-          scale: _ctrl,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            height: 52,
-            decoration: BoxDecoration(
-              color: isDisabled
-                  ? const Color(0xFFCBD5E1)
-                  : const Color(0xFF1E3A8A),
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: isDisabled
-                  ? []
-                  : const [
-                      BoxShadow(
-                        color: Color(0x4D1E3A8A),
-                        blurRadius: 16,
-                        offset: Offset(0, 6),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Optional "Add details first" button (only when photos are selected)
+          if (widget.enabled && !widget.uploading)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: GestureDetector(
+                onTap: widget.onAddDetails,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: const Color(0xFF1E3A8A).withOpacity(0.25),
+                      width: 1,
+                    ),
+                  ),
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.edit_note_rounded,
+                        color: Color(0xFF1E3A8A),
+                        size: 18,
                       ),
-                      BoxShadow(
-                        color: Color(0x261E3A8A),
-                        blurRadius: 6,
-                        offset: Offset(0, 2),
+                      SizedBox(width: 6),
+                      Text(
+                        'Add Details First (Optional)',
+                        style: TextStyle(
+                          color: Color(0xFF1E3A8A),
+                          fontSize: 13,
+                          fontFamily: 'Nunito',
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ],
+                  ),
+                ),
+              ),
             ),
-            child: Center(
-              child: widget.uploading
-                  ? const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                        color: Colors.white,
-                        strokeWidth: 2.5,
-                      ),
-                    )
-                  : Text(
-                      widget.enabled
-                          ? 'Upload ${widget.count} Product${widget.count > 1 ? 's' : ''}'
-                          : 'Add photos to upload',
-                      style: TextStyle(
-                        color: isDisabled
-                            ? const Color(0xFF94A3B8)
-                            : Colors.white,
-                        fontSize: 16,
-                        fontFamily: 'Nunito',
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+
+          // Primary Direct Upload Button
+          GestureDetector(
+            onTapDown: isDisabled
+                ? null
+                : (_) {
+                    HapticFeedback.lightImpact();
+                    _ctrl.reverse();
+                  },
+            onTapUp: isDisabled
+                ? null
+                : (_) {
+                    _ctrl.forward();
+                    widget.onDirectUpload();
+                  },
+            onTapCancel: isDisabled ? null : () => _ctrl.forward(),
+            child: ScaleTransition(
+              scale: _ctrl,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                height: 52,
+                decoration: BoxDecoration(
+                  color: isDisabled
+                      ? const Color(0xFFCBD5E1)
+                      : const Color(0xFF1E3A8A),
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: isDisabled
+                      ? []
+                      : const [
+                          BoxShadow(
+                            color: Color(0x4D1E3A8A),
+                            blurRadius: 16,
+                            offset: Offset(0, 6),
+                          ),
+                          BoxShadow(
+                            color: Color(0x261E3A8A),
+                            blurRadius: 6,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
+                ),
+                child: Center(
+                  child: widget.uploading
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2.5,
+                          ),
+                        )
+                      : Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (widget.enabled)
+                              const Padding(
+                                padding: EdgeInsets.only(right: 8),
+                                child: Icon(
+                                  Icons.cloud_upload_rounded,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                              ),
+                            Text(
+                              widget.enabled
+                                  ? 'Upload Product'
+                                  : 'Add photos to upload',
+                              style: TextStyle(
+                                color: isDisabled
+                                    ? const Color(0xFF94A3B8)
+                                    : Colors.white,
+                                fontSize: 16,
+                                fontFamily: 'Nunito',
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

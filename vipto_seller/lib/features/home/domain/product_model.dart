@@ -21,10 +21,10 @@ class ProductModel {
   ) {
     return ProductModel(
       id: docId,
-      name: map['name'] ?? '',
-      category: map['category'] ?? '',
-      imageUrl: map['imageUrl'] ?? '',
-      price: map['price'] ?? '',
+      name: map['name']?.toString() ?? '',
+      category: map['category']?.toString() ?? '',
+      imageUrl: map['imageUrl']?.toString() ?? '',
+      price: map['price']?.toString() ?? '',
       imageCount: int.tryParse(
             map['imageCount']?.toString() ?? '1',
           ) ??

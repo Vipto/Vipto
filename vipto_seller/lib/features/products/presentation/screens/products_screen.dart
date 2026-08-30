@@ -108,7 +108,10 @@ class ProductsScreen extends StatelessWidget {
                       docs[i].id,
                     );
 
-                    return ProductTile(product: product);
+                    return ProductTile(
+                      product: product,
+                      shopId: phone,
+                    );
                   },
                 );
               },

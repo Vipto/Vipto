@@ -13,6 +13,7 @@ import 'features/onboarding/presentation/store_setup_screen.dart';
 import 'features/home/presentation/screens/main_scaffold.dart';
 
 import 'features/upload/presentation/screens/upload_screens.dart';
+import 'features/upload/presentation/screens/product_details_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -94,13 +95,37 @@ class ViptoSellerApp extends StatelessWidget {
               settings,
             );
 
-          // PRODUCT UPLOAD
+          // PRODUCT UPLOAD STEP 1
           case AppRoutes.uploadStep1:
             final phone =
                 settings.arguments as String? ?? '';
 
             return _buildRoute(
               UploadProductScreen(phone: phone),
+              settings,
+            );
+
+          // PRODUCT UPLOAD STEP 2 (DETAILS)
+          case AppRoutes.uploadStep2:
+            final args = settings.arguments as Map<String, dynamic>? ?? {};
+            final shopId = args['shopId'] as String? ?? '';
+            final imageUrl = args['imageUrl'] as String? ?? '';
+            final imageCount = args['imageCount'] as int? ?? 1;
+            final docId = args['docId'] as String?;
+            final initialName = args['initialName'] as String?;
+            final initialPrice = args['initialPrice'] as String?;
+            final initialCategory = args['initialCategory'] as String?;
+
+            return _buildRoute(
+              ProductDetailsScreen(
+                shopId: shopId,
+                imageUrl: imageUrl,
+                imageCount: imageCount,
+                docId: docId,
+                initialName: initialName,
+                initialPrice: initialPrice,
+                initialCategory: initialCategory,
+              ),
               settings,
             );
 
@@ -121,10 +146,10 @@ class ViptoSellerApp extends StatelessWidget {
     return PageRouteBuilder(
       settings: settings,
 
-      pageBuilder: (_, __, ___) => screen,
+      pageBuilder: (context, animation, secondaryAnimation) => screen,
 
       transitionsBuilder:
-          (_, animation, __, child) {
+          (context, animation, secondaryAnimation, child) {
         return FadeTransition(
           opacity: CurvedAnimation(
             parent: animation,
