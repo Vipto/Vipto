@@ -19,6 +19,7 @@ class RequestModel {
   final RequestStatus status;
 
   final String category;
+  final String imageUrl;
 
   const RequestModel({
     required this.id,
@@ -30,31 +31,33 @@ class RequestModel {
     required this.timeAgo,
     required this.status,
     required this.category,
+    this.imageUrl = '',
   });
 
   //
   // FIRESTORE MAP
   //
   factory RequestModel.fromMap(
-  Map<String, dynamic> map,
-  String docId,
-) {
-  return RequestModel(
-    id: docId,
+    Map<String, dynamic> map,
+    String docId,
+  ) {
+    return RequestModel(
+      id: docId,
 
-    productId: map['productId'] ?? '',
-    shopId: map['shopId'] ?? '',
+      productId: map['productId'] ?? '',
+      shopId: map['shopId'] ?? '',
 
-    productName: map['productName'] ?? '',
-    brand: map['brand'] ?? '',
-    category: map['category'] ?? '',
+      productName: map['productName'] ?? '',
+      brand: map['brand'] ?? '',
+      category: map['category'] ?? '',
 
-    buyerPhone: map['buyerPhone'] ?? '',
-    timeAgo: map['timeAgo'] ?? 'just now',
+      buyerPhone: map['buyerPhone'] ?? '',
+      timeAgo: map['timeAgo'] ?? 'just now',
 
-    status: _parseStatus(map['status'] ?? 'pending'),
-  );
-}
+      status: _parseStatus(map['status'] ?? 'pending'),
+      imageUrl: map['imageUrl'] ?? map['productImageUrl'] ?? '',
+    );
+  }
 
   //
   // TO MAP
@@ -68,6 +71,7 @@ class RequestModel {
       'buyerPhone': buyerPhone,
       'timeAgo': timeAgo,
       'category': category,
+      'imageUrl': imageUrl,
       'status': firestoreStatus,
     };
   }
@@ -111,6 +115,7 @@ class RequestModel {
   //
   RequestModel copyWith({
     RequestStatus? status,
+    String? imageUrl,
   }) {
     return RequestModel(
       id: id,
@@ -127,10 +132,7 @@ class RequestModel {
       status: status ?? this.status,
 
       category: category,
+      imageUrl: imageUrl ?? this.imageUrl,
     );
   }
-
-  //
-  // SAMPLE DATA
-
 }

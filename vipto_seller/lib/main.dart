@@ -121,10 +121,10 @@ class ViptoSellerApp extends StatelessWidget {
     return PageRouteBuilder(
       settings: settings,
 
-      pageBuilder: (_, __, ___) => screen,
+      pageBuilder: (_, _, _) => screen,
 
       transitionsBuilder:
-          (_, animation, __, child) {
+          (_, animation, _, child) {
         return FadeTransition(
           opacity: CurvedAnimation(
             parent: animation,

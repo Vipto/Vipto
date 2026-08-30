@@ -304,7 +304,7 @@ class _CameraZone extends StatelessWidget {
             if (hasImages)
               Positioned.fill(
                 child: Container(
-                  color: Colors.black.withOpacity(0.35),
+                  color: Colors.black.withValues(alpha: 0.35),
                 ),
               ),
 
@@ -418,7 +418,7 @@ class _CornerPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white.withOpacity(0.6)
+      ..color = Colors.white.withValues(alpha: 0.6)
       ..strokeWidth = 1.5
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
@@ -726,7 +726,7 @@ class _GridImageTileState extends State<_GridImageTile>
               padding:
                   const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
               decoration: BoxDecoration(
-                color: const Color(0xFF1E3A8A).withOpacity(0.85),
+                color: const Color(0xFF1E3A8A).withValues(alpha: 0.85),
                 borderRadius: BorderRadius.circular(5),
               ),
               child: Text(
@@ -788,7 +788,7 @@ class _EmptyImageHint extends StatelessWidget {
         color: const Color(0xFFFEF3C7),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: const Color(0xFFF59E0B).withOpacity(0.3),
+          color: const Color(0xFFF59E0B).withValues(alpha: 0.3),
         ),
       ),
       child: const Row(

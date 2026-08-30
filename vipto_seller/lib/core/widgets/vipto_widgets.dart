@@ -45,7 +45,7 @@ class LoadingOverlay extends StatelessWidget {
         child,
         if (isLoading)
           Container(
-            color: Colors.black.withOpacity(0.4),
+            color: Colors.black.withValues(alpha: 0.4),
             child: const Center(
               child: CircularProgressIndicator(
                 color: AppColors.vBlue,
@@ -148,7 +148,7 @@ class ViptoTopBar extends StatelessWidget implements PreferredSizeWidget {
                   Text(
                     subtitle!,
                     style: TextStyle(
-                      color: AppColors.white.withOpacity(0.7),
+                      color: AppColors.white.withValues(alpha: 0.7),
                       fontSize: 10,
                     ),
                   ),
@@ -163,7 +163,7 @@ class ViptoTopBar extends StatelessWidget implements PreferredSizeWidget {
               ],
             ),
           ),
-          if (actions != null) ...actions!,
+          ...?actions,
         ],
       ),
     );
