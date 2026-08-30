@@ -160,7 +160,7 @@ const SizedBox(height: 6),
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF22C55E).withOpacity(0.4),
+                      color: const Color(0xFF22C55E).withValues(alpha: 0.4),
                       blurRadius: 8,
                       spreadRadius: 2,
                     ),
@@ -316,8 +316,8 @@ class _NavItem
                     isActive
                         ? AppColors
                             .vBlue
-                            .withOpacity(
-                            0.08,
+                            .withValues(
+                            alpha: 0.08,
                           )
                         : Colors
                             .transparent,

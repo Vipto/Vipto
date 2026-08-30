@@ -257,7 +257,7 @@ class _LogoutButtonState extends State<_LogoutButton>
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
-            color: Colors.red.withOpacity(0.18),
+            color: Colors.red.withValues(alpha: 0.18),
             borderRadius: BorderRadius.circular(8),
           ),
           child: const Row(
@@ -316,14 +316,14 @@ class _ProfileAvatarZone extends StatelessWidget {
             height: 72,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Colors.white.withOpacity(0.15),
+              color: Colors.white.withValues(alpha: 0.15),
               border: Border.all(
-                color: Colors.white.withOpacity(0.4),
+                color: Colors.white.withValues(alpha: 0.4),
                 width: 2.5,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.15),
+                  color: Colors.black.withValues(alpha: 0.15),
                   blurRadius: 16,
                   offset: const Offset(0, 4),
                 ),
@@ -362,7 +362,7 @@ class _ProfileAvatarZone extends StatelessWidget {
           Text(
             'Member since $memberSince',
             style: TextStyle(
-              color: Colors.white.withOpacity(0.65),
+              color: Colors.white.withValues(alpha: 0.65),
               fontSize: 11,
               fontFamily: 'DM Sans',
             ),
@@ -394,10 +394,10 @@ class _BadgePill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.15),
+        color: Colors.white.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(100),
         border: Border.all(
-          color: Colors.white.withOpacity(0.2),
+          color: Colors.white.withValues(alpha: 0.2),
           width: 1,
         ),
       ),
@@ -504,7 +504,7 @@ class _ProfileRow extends StatelessWidget {
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-              color: iconColor.withOpacity(0.1),
+              color: iconColor.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(9),
             ),
             child: Icon(icon, size: 17, color: iconColor),
@@ -553,7 +553,7 @@ class _MapZone extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFFEEF2FF),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF1E3A8A).withOpacity(0.12)),
+        border: Border.all(color: const Color(0xFF1E3A8A).withValues(alpha: 0.12)),
         boxShadow: const [
           BoxShadow(
             color: Color(0x08000000),
@@ -569,7 +569,7 @@ class _MapZone extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: const Color(0xFF1E3A8A).withOpacity(0.1),
+              color: const Color(0xFF1E3A8A).withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
             child: const Icon(
