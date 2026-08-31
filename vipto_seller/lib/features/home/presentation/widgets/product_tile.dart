@@ -48,27 +48,10 @@ class ProductTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              if (product.imageUrl.isNotEmpty)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: Container(
-                    height: 220,
-                    width: double.infinity,
-                    color: const Color(0xFF0F172A),
-                    child: Image.network(
-                      product.imageUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) =>
-                          const Center(
-                        child: Icon(
-                          Icons.image_not_supported_rounded,
-                          color: Colors.white54,
-                          size: 36,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+              _ProductModalCarousel(
+                imageUrls: product.imageUrls,
+                fallbackUrl: product.imageUrl,
+              ),
               const SizedBox(height: 18),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -94,7 +77,7 @@ class ProductTile extends StatelessWidget {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF1E3A8A).withOpacity(0.08),
+                              color: const Color(0xFF1E3A8A).withValues(alpha: 0.08),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -117,7 +100,7 @@ class ProductTile extends StatelessWidget {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF10B981).withOpacity(0.12),
+                        color: const Color(0xFF10B981).withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
@@ -147,6 +130,7 @@ class ProductTile extends StatelessWidget {
                             builder: (_) => ProductDetailsScreen(
                               shopId: shopId,
                               imageUrl: product.imageUrl,
+                              imageUrls: product.imageUrls,
                               docId: product.id,
                               initialName: rawName,
                               initialPrice: price,
@@ -413,6 +397,130 @@ class ProductTile extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
+// PRODUCT MODAL IMAGE CAROUSEL
+// ─────────────────────────────────────────────
+class _ProductModalCarousel extends StatefulWidget {
+  final List<String> imageUrls;
+  final String fallbackUrl;
+
+  const _ProductModalCarousel({
+    required this.imageUrls,
+    required this.fallbackUrl,
+  });
+
+  @override
+  State<_ProductModalCarousel> createState() => _ProductModalCarouselState();
+}
+
+class _ProductModalCarouselState extends State<_ProductModalCarousel> {
+  late final PageController _pageController;
+  int _currentIndex = 0;
+
+  List<String> get _images {
+    if (widget.imageUrls.isNotEmpty) return widget.imageUrls;
+    if (widget.fallbackUrl.isNotEmpty) return [widget.fallbackUrl];
+    return [];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController();
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final images = _images;
+    if (images.isEmpty) return const SizedBox.shrink();
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        height: 220,
+        width: double.infinity,
+        color: const Color(0xFF0F172A),
+        child: Stack(
+          children: [
+            PageView.builder(
+              controller: _pageController,
+              itemCount: images.length,
+              onPageChanged: (index) => setState(() => _currentIndex = index),
+              itemBuilder: (context, index) {
+                return Image.network(
+                  images[index],
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) => const Center(
+                    child: Icon(
+                      Icons.image_not_supported_rounded,
+                      color: Colors.white54,
+                      size: 36,
+                    ),
+                  ),
+                );
+              },
+            ),
+            if (images.length > 1) ...[
+              // Counter Badge
+              Positioned(
+                top: 12,
+                right: 12,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '${_currentIndex + 1}/${images.length}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: 'DM Mono',
+                    ),
+                  ),
+                ),
+              ),
+              // Dots Indicator
+              Positioned(
+                bottom: 10,
+                left: 0,
+                right: 0,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(
+                    images.length,
+                    (i) => AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                      width: _currentIndex == i ? 14 : 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: _currentIndex == i
+                            ? Colors.white
+                            : Colors.white.withValues(alpha: 0.4),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );

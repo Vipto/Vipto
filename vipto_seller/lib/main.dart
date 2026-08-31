@@ -110,7 +110,19 @@ class ViptoSellerApp extends StatelessWidget {
             final args = settings.arguments as Map<String, dynamic>? ?? {};
             final shopId = args['shopId'] as String? ?? '';
             final imageUrl = args['imageUrl'] as String? ?? '';
-            final imageCount = args['imageCount'] as int? ?? 1;
+            final rawUrls = args['imageUrls'];
+            List<String> imageUrls = [];
+            if (rawUrls is List) {
+              imageUrls = rawUrls
+                  .map((e) => e.toString())
+                  .where((e) => e.isNotEmpty)
+                  .toList();
+            }
+            if (imageUrls.isEmpty && imageUrl.isNotEmpty) {
+              imageUrls = [imageUrl];
+            }
+            final imageCount = args['imageCount'] as int? ??
+                (imageUrls.isNotEmpty ? imageUrls.length : 1);
             final docId = args['docId'] as String?;
             final initialName = args['initialName'] as String?;
             final initialPrice = args['initialPrice'] as String?;
@@ -120,6 +132,7 @@ class ViptoSellerApp extends StatelessWidget {
               ProductDetailsScreen(
                 shopId: shopId,
                 imageUrl: imageUrl,
+                imageUrls: imageUrls,
                 imageCount: imageCount,
                 docId: docId,
                 initialName: initialName,
@@ -145,11 +158,8 @@ class ViptoSellerApp extends StatelessWidget {
   ) {
     return PageRouteBuilder(
       settings: settings,
-
-      pageBuilder: (context, animation, secondaryAnimation) => screen,
-
-      transitionsBuilder:
-          (context, animation, secondaryAnimation, child) {
+      pageBuilder: (_, _, _) => screen,
+      transitionsBuilder: (_, animation, _, child) {
         return FadeTransition(
           opacity: CurvedAnimation(
             parent: animation,
@@ -158,9 +168,7 @@ class ViptoSellerApp extends StatelessWidget {
           child: child,
         );
       },
-
-      transitionDuration:
-          const Duration(milliseconds: 250),
+      transitionDuration: const Duration(milliseconds: 250),
     );
   }
 }

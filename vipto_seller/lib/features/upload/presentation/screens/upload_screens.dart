@@ -84,16 +84,19 @@ class _UploadProductScreenState extends State<UploadProductScreen>
 
     try {
       final shopId = widget.phone;
-      final imageFile = File(_images[0].path);
-      final imageUrl = await CloudinaryService.uploadImage(imageFile);
+      final uploadFutures = _images.map(
+        (img) => CloudinaryService.uploadImage(File(img.path)),
+      );
+      final imageUrls = await Future.wait(uploadFutures);
 
       await FirebaseFirestore.instance.collection('products').add({
         "shopId": shopId,
-        "imageUrl": imageUrl,
+        "imageUrl": imageUrls.isNotEmpty ? imageUrls.first : "",
+        "imageUrls": imageUrls,
         "name": "",
         "category": "",
         "price": "",
-        "imageCount": _images.length.toString(),
+        "imageCount": imageUrls.length.toString(),
         "createdAt": DateTime.now().toIso8601String(),
       });
 
@@ -108,12 +111,13 @@ class _UploadProductScreenState extends State<UploadProductScreen>
         message: 'Product uploaded! Tap on it anytime to add details.',
         isSuccess: true,
       );
-    } catch (e) {
+    } catch (error, stackTrace) {
+      debugPrint('Product upload failed: $error\n$stackTrace');
       if (!mounted) return;
       setState(() => _uploading = false);
       ViptoSnackbar.show(
         context,
-        message: 'Upload failed: $e',
+        message: 'Something went wrong while uploading. Please try again.',
         isError: true,
       );
     }
@@ -126,12 +130,13 @@ class _UploadProductScreenState extends State<UploadProductScreen>
 
     try {
       final shopId = widget.phone;
-      final imageFile = File(_images[0].path);
-      final imageUrl = await CloudinaryService.uploadImage(imageFile);
+      final uploadFutures = _images.map(
+        (img) => CloudinaryService.uploadImage(File(img.path)),
+      );
+      final imageUrls = await Future.wait(uploadFutures);
 
       if (!mounted) return;
 
-      final count = _images.length;
       setState(() => _uploading = false);
 
       Navigator.push(
@@ -139,17 +144,19 @@ class _UploadProductScreenState extends State<UploadProductScreen>
         MaterialPageRoute(
           builder: (_) => ProductDetailsScreen(
             shopId: shopId,
-            imageUrl: imageUrl,
-            imageCount: count,
+            imageUrl: imageUrls.isNotEmpty ? imageUrls.first : "",
+            imageUrls: imageUrls,
+            imageCount: imageUrls.length,
           ),
         ),
       );
-    } catch (e) {
+    } catch (error, stackTrace) {
+      debugPrint('Product upload failed: $error\n$stackTrace');
       if (!mounted) return;
       setState(() => _uploading = false);
       ViptoSnackbar.show(
         context,
-        message: 'Upload failed: $e',
+        message: 'Something went wrong while uploading. Please try again.',
         isError: true,
       );
     }
@@ -325,7 +332,7 @@ class _CameraZone extends StatelessWidget {
             if (hasImages)
               Positioned.fill(
                 child: Container(
-                  color: Colors.black.withOpacity(0.35),
+                  color: Colors.black.withValues(alpha: 0.35),
                 ),
               ),
 
@@ -439,7 +446,7 @@ class _CornerPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white.withOpacity(0.6)
+      ..color = Colors.white.withValues(alpha: 0.6)
       ..strokeWidth = 1.5
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
@@ -747,7 +754,7 @@ class _GridImageTileState extends State<_GridImageTile>
               padding:
                   const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
               decoration: BoxDecoration(
-                color: const Color(0xFF1E3A8A).withOpacity(0.85),
+                color: const Color(0xFF1E3A8A).withValues(alpha: 0.85),
                 borderRadius: BorderRadius.circular(5),
               ),
               child: Text(
@@ -809,7 +816,7 @@ class _EmptyImageHint extends StatelessWidget {
         color: const Color(0xFFFEF3C7),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: const Color(0xFFF59E0B).withOpacity(0.3),
+          color: const Color(0xFFF59E0B).withValues(alpha: 0.3),
         ),
       ),
       child: const Row(

@@ -65,7 +65,7 @@ class _SplashScreenState extends State<SplashScreen>
                   width: 80,
                   height: 80,
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.15),
+                    color: Colors.white.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(22),
                   ),
                   child: const Icon(
@@ -88,7 +88,7 @@ class _SplashScreenState extends State<SplashScreen>
                 Text(
                   'Seller',
                   style: TextStyle(
-                    color: AppColors.white.withOpacity(0.7),
+                    color: AppColors.white.withValues(alpha: 0.7),
                     fontSize: 16,
                     fontWeight: FontWeight.w400,
                     letterSpacing: 3,

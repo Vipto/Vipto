@@ -8,6 +8,7 @@ import 'package:vipto_seller/core/widgets/vipto_widgets.dart';
 class ProductDetailsScreen extends StatefulWidget {
   final String shopId;
   final String imageUrl;
+  final List<String> imageUrls;
   final int imageCount;
   final String? docId;
   final String? initialName;
@@ -18,6 +19,7 @@ class ProductDetailsScreen extends StatefulWidget {
     super.key,
     required this.shopId,
     required this.imageUrl,
+    this.imageUrls = const [],
     this.imageCount = 1,
     this.docId,
     this.initialName,
@@ -31,6 +33,7 @@ class ProductDetailsScreen extends StatefulWidget {
 
 class _ProductDetailsScreenState extends State<ProductDetailsScreen>
     with SingleTickerProviderStateMixin {
+  late final List<String> _imageUrls;
   late final TextEditingController _nameController;
   late final TextEditingController _priceController;
   late final TextEditingController _categoryController;
@@ -60,6 +63,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
   @override
   void initState() {
     super.initState();
+    _imageUrls = widget.imageUrls.isNotEmpty
+        ? widget.imageUrls
+        : (widget.imageUrl.isNotEmpty ? [widget.imageUrl] : []);
     _nameController = TextEditingController(text: widget.initialName ?? '');
     _priceController = TextEditingController(text: widget.initialPrice ?? '');
     _categoryController =
@@ -109,13 +115,18 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
 
     setState(() => _isSaving = true);
     try {
+      final primaryUrl =
+          _imageUrls.isNotEmpty ? _imageUrls.first : widget.imageUrl;
+      final count = _imageUrls.isNotEmpty ? _imageUrls.length : widget.imageCount;
+
       await FirebaseFirestore.instance.collection('products').add({
         "shopId": widget.shopId,
-        "imageUrl": widget.imageUrl,
+        "imageUrl": primaryUrl,
+        "imageUrls": _imageUrls,
         "name": "",
         "category": "",
         "price": "",
-        "imageCount": widget.imageCount.toString(),
+        "imageCount": count.toString(),
         "createdAt": DateTime.now().toIso8601String(),
       });
 
@@ -169,6 +180,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
           "name": name,
           "category": category,
           "price": price,
+          if (_imageUrls.isNotEmpty) "imageUrls": _imageUrls,
           "updatedAt": DateTime.now().toIso8601String(),
         });
 
@@ -182,13 +194,19 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
           isSuccess: true,
         );
       } else {
+        final primaryUrl =
+            _imageUrls.isNotEmpty ? _imageUrls.first : widget.imageUrl;
+        final count =
+            _imageUrls.isNotEmpty ? _imageUrls.length : widget.imageCount;
+
         await FirebaseFirestore.instance.collection('products').add({
           "shopId": widget.shopId,
-          "imageUrl": widget.imageUrl,
+          "imageUrl": primaryUrl,
+          "imageUrls": _imageUrls,
           "name": name,
           "category": category,
           "price": price,
-          "imageCount": widget.imageCount.toString(),
+          "imageCount": count.toString(),
           "createdAt": DateTime.now().toIso8601String(),
         });
 
@@ -324,8 +342,11 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
                 children: [
                   // ─── IMAGE PREVIEW CARD ───
                   _ImagePreviewCard(
+                    imageUrls: _imageUrls,
                     imageUrl: widget.imageUrl,
-                    imageCount: widget.imageCount,
+                    imageCount: _imageUrls.isNotEmpty
+                        ? _imageUrls.length
+                        : widget.imageCount,
                   ),
 
                   const SizedBox(height: 24),
@@ -678,21 +699,52 @@ class _DetailsTopBar extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────
-// IMAGE PREVIEW CARD
+// IMAGE PREVIEW CARD (SWIPABLE CAROUSEL)
 // ─────────────────────────────────────────────
-class _ImagePreviewCard extends StatelessWidget {
+class _ImagePreviewCard extends StatefulWidget {
+  final List<String> imageUrls;
   final String imageUrl;
   final int imageCount;
 
   const _ImagePreviewCard({
+    this.imageUrls = const [],
     required this.imageUrl,
     required this.imageCount,
   });
 
   @override
+  State<_ImagePreviewCard> createState() => _ImagePreviewCardState();
+}
+
+class _ImagePreviewCardState extends State<_ImagePreviewCard> {
+  late final PageController _pageController;
+  int _currentIndex = 0;
+
+  List<String> get _displayImages {
+    if (widget.imageUrls.isNotEmpty) return widget.imageUrls;
+    if (widget.imageUrl.isNotEmpty) return [widget.imageUrl];
+    return [];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController();
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final images = _displayImages;
+    final total = images.isNotEmpty ? images.length : widget.imageCount;
+
     return Container(
-      height: 180,
+      height: 200,
       width: double.infinity,
       decoration: BoxDecoration(
         color: const Color(0xFF0F172A),
@@ -709,35 +761,52 @@ class _ImagePreviewCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         child: Stack(
           children: [
-            Positioned.fill(
-              child: Image.network(
-                imageUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Container(
-                  color: const Color(0xFFE2E8F0),
-                  child: const Center(
-                    child: Icon(
-                      Icons.image_not_supported_rounded,
-                      size: 36,
-                      color: Color(0xFF94A3B8),
-                    ),
-                  ),
+            if (images.isEmpty)
+              const Center(
+                child: Icon(
+                  Icons.image_not_supported_rounded,
+                  size: 36,
+                  color: Color(0xFF94A3B8),
                 ),
-                loadingBuilder: (_, child, progress) {
-                  if (progress == null) return child;
-                  return Container(
-                    color: const Color(0xFF0F172A),
-                    child: const Center(
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: Colors.white70,
+              )
+            else
+              PageView.builder(
+                controller: _pageController,
+                itemCount: images.length,
+                onPageChanged: (index) {
+                  setState(() => _currentIndex = index);
+                },
+                itemBuilder: (context, index) {
+                  return Image.network(
+                    images[index],
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) => Container(
+                      color: const Color(0xFFE2E8F0),
+                      child: const Center(
+                        child: Icon(
+                          Icons.image_not_supported_rounded,
+                          size: 36,
+                          color: Color(0xFF94A3B8),
+                        ),
                       ),
                     ),
+                    loadingBuilder: (_, child, progress) {
+                      if (progress == null) return child;
+                      return Container(
+                        color: const Color(0xFF0F172A),
+                        child: const Center(
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.white70,
+                          ),
+                        ),
+                      );
+                    },
                   );
                 },
               ),
-            ),
-            // Bottom gradient overlay with count
+
+            // Bottom gradient overlay with count & status
             Positioned(
               bottom: 0,
               left: 0,
@@ -759,7 +828,7 @@ class _ImagePreviewCard extends StatelessWidget {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF1E3A8A).withOpacity(0.9),
+                        color: const Color(0xFF1E3A8A).withValues(alpha: 0.9),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Row(
@@ -772,7 +841,9 @@ class _ImagePreviewCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 5),
                           Text(
-                            '$imageCount photo${imageCount > 1 ? 's' : ''}',
+                            images.length > 1
+                                ? '${_currentIndex + 1} of ${images.length} photos'
+                                : '$total photo${total > 1 ? 's' : ''}',
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 11,
@@ -783,6 +854,28 @@ class _ImagePreviewCard extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (images.length > 1) ...[
+                      const Spacer(),
+                      // Page Dots
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: List.generate(
+                          images.length,
+                          (i) => AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                            width: _currentIndex == i ? 14 : 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: _currentIndex == i
+                                  ? Colors.white
+                                  : Colors.white.withValues(alpha: 0.4),
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                     const Spacer(),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -790,7 +883,7 @@ class _ImagePreviewCard extends StatelessWidget {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF10B981).withOpacity(0.9),
+                        color: const Color(0xFF10B981).withValues(alpha: 0.9),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: const Row(

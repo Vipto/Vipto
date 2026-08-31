@@ -770,6 +770,17 @@ class _ProductGridTileState extends State<_ProductGridTile>
         final price = widget.data['price']?.toString() ?? '';
         final category = widget.data['category']?.toString() ?? '';
         final imageUrl = widget.data['imageUrl']?.toString() ?? '';
+        final rawUrls = widget.data['imageUrls'];
+        List<String> imageUrls = [];
+        if (rawUrls is List) {
+          imageUrls = rawUrls
+              .map((e) => e.toString())
+              .where((e) => e.isNotEmpty)
+              .toList();
+        }
+        if (imageUrls.isEmpty && imageUrl.isNotEmpty) {
+          imageUrls = [imageUrl];
+        }
         final hasDetails =
             rawName.isNotEmpty || price.isNotEmpty || category.isNotEmpty;
         final name = rawName.isEmpty ? 'Unnamed Product' : rawName;
@@ -795,27 +806,10 @@ class _ProductGridTileState extends State<_ProductGridTile>
                 ),
               ),
               const SizedBox(height: 16),
-              if (imageUrl.isNotEmpty)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: Container(
-                    height: 220,
-                    width: double.infinity,
-                    color: const Color(0xFF0F172A),
-                    child: Image.network(
-                      imageUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) =>
-                          const Center(
-                        child: Icon(
-                          Icons.image_not_supported_rounded,
-                          color: Colors.white54,
-                          size: 36,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+              _HomeScreenProductCarousel(
+                imageUrls: imageUrls,
+                fallbackUrl: imageUrl,
+              ),
               const SizedBox(height: 18),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -841,7 +835,7 @@ class _ProductGridTileState extends State<_ProductGridTile>
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF1E3A8A).withOpacity(0.08),
+                              color: const Color(0xFF1E3A8A).withValues(alpha: 0.08),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -864,7 +858,7 @@ class _ProductGridTileState extends State<_ProductGridTile>
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF10B981).withOpacity(0.12),
+                        color: const Color(0xFF10B981).withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
@@ -894,14 +888,18 @@ class _ProductGridTileState extends State<_ProductGridTile>
                             builder: (_) => ProductDetailsScreen(
                               shopId: widget.shopId,
                               imageUrl: imageUrl,
+                              imageUrls: imageUrls,
                               docId: widget.docId,
                               initialName: rawName,
                               initialPrice: price,
                               initialCategory: category,
-                              imageCount: int.tryParse(
-                                      widget.data['imageCount']?.toString() ??
-                                          '1') ??
-                                  1,
+                              imageCount: imageUrls.isNotEmpty
+                                  ? imageUrls.length
+                                  : (int.tryParse(
+                                          widget.data['imageCount']
+                                                  ?.toString() ??
+                                              '1') ??
+                                      1),
                             ),
                           ),
                         );
@@ -1420,6 +1418,132 @@ class _UploadFABState extends State<_UploadFAB>
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
+// HOME SCREEN PRODUCT MODAL CAROUSEL
+// ─────────────────────────────────────────────
+class _HomeScreenProductCarousel extends StatefulWidget {
+  final List<String> imageUrls;
+  final String fallbackUrl;
+
+  const _HomeScreenProductCarousel({
+    required this.imageUrls,
+    required this.fallbackUrl,
+  });
+
+  @override
+  State<_HomeScreenProductCarousel> createState() =>
+      _HomeScreenProductCarouselState();
+}
+
+class _HomeScreenProductCarouselState
+    extends State<_HomeScreenProductCarousel> {
+  late final PageController _pageController;
+  int _currentIndex = 0;
+
+  List<String> get _images {
+    if (widget.imageUrls.isNotEmpty) return widget.imageUrls;
+    if (widget.fallbackUrl.isNotEmpty) return [widget.fallbackUrl];
+    return [];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController();
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final images = _images;
+    if (images.isEmpty) return const SizedBox.shrink();
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        height: 220,
+        width: double.infinity,
+        color: const Color(0xFF0F172A),
+        child: Stack(
+          children: [
+            PageView.builder(
+              controller: _pageController,
+              itemCount: images.length,
+              onPageChanged: (index) => setState(() => _currentIndex = index),
+              itemBuilder: (context, index) {
+                return Image.network(
+                  images[index],
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) => const Center(
+                    child: Icon(
+                      Icons.image_not_supported_rounded,
+                      color: Colors.white54,
+                      size: 36,
+                    ),
+                  ),
+                );
+              },
+            ),
+            if (images.length > 1) ...[
+              // Counter Badge
+              Positioned(
+                top: 12,
+                right: 12,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '${_currentIndex + 1}/${images.length}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: 'DM Mono',
+                    ),
+                  ),
+                ),
+              ),
+              // Dots Indicator
+              Positioned(
+                bottom: 10,
+                left: 0,
+                right: 0,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(
+                    images.length,
+                    (i) => AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                      width: _currentIndex == i ? 14 : 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: _currentIndex == i
+                            ? Colors.white
+                            : Colors.white.withValues(alpha: 0.4),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
