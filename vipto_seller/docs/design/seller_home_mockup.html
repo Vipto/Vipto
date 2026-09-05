@@ -3,9 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Vipto for Business - Seller Home Screen</title>
+  <title>Vipto Seller - Home</title>
   
-  <!-- PRECONNECT & GOOGLE FONTS (Space Grotesk + Inter) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -13,26 +12,9 @@
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
 
   <style>
-    :root {
-      --bg-app: #F5F6FA;
-      --surface-card: #FFFFFF;
-      --brand-navy: #0B1B4A;
-      --brand-blue: #2A4FD6;
-      --accent-mint: #2FD9A0;
-      --accent-amber: #FFB020;
-      
-      --text-ink: #12162E;
-      --text-slate: #6B7290;
-      --text-soft: #9DA2BE;
-
-      --radius-chip: 10px;
-      --radius-card: 18px;
-      --radius-button: 14px;
-    }
-
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      color: var(--text-ink);
+      color: #12162E;
       background-color: #E8EBF2;
       -webkit-font-smoothing: antialiased;
     }
@@ -43,11 +25,11 @@
     }
 
     .btn-press {
-      transition: transform 120ms cubic-bezier(0.3, 0.7, 0.3, 1), filter 120ms cubic-bezier(0.3, 0.7, 0.3, 1);
+      transition: transform 120ms ease, opacity 120ms ease;
     }
     .btn-press:active {
       transform: scale(0.96);
-      filter: brightness(0.95);
+      opacity: 0.9;
     }
 
     .no-scrollbar::-webkit-scrollbar {
@@ -58,9 +40,6 @@
       scrollbar-width: none;
     }
 
-    .shadow-soft {
-      box-shadow: 0 1px 3px rgba(18, 22, 46, 0.04), 0 2px 8px -2px rgba(18, 22, 46, 0.03);
-    }
     .shadow-card {
       box-shadow: 0 4px 14px -3px rgba(18, 22, 46, 0.06), 0 1px 2px rgba(18, 22, 46, 0.02);
     }
@@ -68,13 +47,12 @@
 </head>
 <body class="min-h-screen flex flex-col items-center justify-center py-8 px-4">
 
-  <!-- PHONE DEVICE FRAME -->
+  <!-- Phone frame -->
   <div class="w-[396px] h-[852px] bg-[#F5F6FA] rounded-[50px] shadow-[0_30px_90px_rgba(11,27,74,0.18)] border-[10px] border-[#0B1B4A] overflow-hidden flex flex-col relative select-none">
     
-    <!-- SYSTEM STATUS BAR -->
+    <!-- Status bar -->
     <div class="h-11 bg-white flex items-center justify-between px-7 text-[13px] font-bold text-[#0B1B4A] z-30 pt-1">
       <span class="font-display tracking-tight">9:41</span>
-      <!-- Dynamic Island -->
       <div class="w-[102px] h-[23px] bg-[#0B1B4A] rounded-full mx-auto -mt-2 flex items-center justify-between px-2.5">
         <span class="w-1.5 h-1.5 rounded-full bg-[#2FD9A0]"></span>
         <div class="w-2 h-2 rounded-full border border-white/20"></div>
@@ -88,10 +66,10 @@
       </div>
     </div>
 
-    <!-- VIEWPORT CONTENT AREA (HOME SCREEN ONLY) -->
+    <!-- Scrollable content -->
     <div class="flex-1 overflow-y-auto no-scrollbar relative pb-16">
       
-      <!-- GREETING & HEADER (Hello, Gojo) -->
+      <!-- Header -->
       <div class="bg-white px-5 pt-3 pb-4 border-b border-slate-100/90">
         <div class="flex items-center justify-between">
           <div>
@@ -104,13 +82,11 @@
           </div>
           
           <div class="flex items-center space-x-2">
-            <!-- Live Toggle Pill -->
             <button onclick="toggleStoreStatus()" id="store-pill" class="flex items-center space-x-1.5 px-2.5 py-1 rounded-[10px] bg-[#EAFBF5] border border-[#2FD9A0]/30 btn-press">
               <span id="store-dot" class="w-2 h-2 rounded-full bg-[#2FD9A0] animate-pulse"></span>
               <span id="store-text" class="font-display text-[10.5px] font-bold text-[#065F46] uppercase tracking-wide">Live</span>
             </button>
 
-            <!-- Notification Bell with Alert Dot -->
             <button class="w-9 h-9 rounded-[12px] bg-[#F5F6FA] border border-slate-200/80 flex items-center justify-center text-slate-700 relative btn-press">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
               <span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#FFB020]"></span>
@@ -121,9 +97,8 @@
 
       <div class="px-4 pt-3.5 space-y-3.5">
 
-        <!-- 3 SUMMARY METRIC CARDS -->
+        <!-- Metrics -->
         <div class="grid grid-cols-3 gap-2.5">
-          <!-- Card 1: Inquiries -->
           <div class="bg-white rounded-[16px] p-3 shadow-card border border-slate-100 flex flex-col justify-between">
             <span class="text-[11px] font-medium text-[#6B7290] truncate">Inquiries</span>
             <div class="mt-1.5">
@@ -134,7 +109,6 @@
             </div>
           </div>
 
-          <!-- Card 2: Shelf Items -->
           <div class="bg-white rounded-[16px] p-3 shadow-card border border-slate-100 flex flex-col justify-between">
             <span class="text-[11px] font-medium text-[#6B7290] truncate">Active Shelf</span>
             <div class="mt-1.5">
@@ -145,7 +119,6 @@
             </div>
           </div>
 
-          <!-- Card 3: Reach -->
           <div class="bg-white rounded-[16px] p-3 shadow-card border border-slate-100 flex flex-col justify-between">
             <span class="text-[11px] font-medium text-[#6B7290] truncate">Reach</span>
             <div class="mt-1.5">
@@ -157,7 +130,7 @@
           </div>
         </div>
 
-        <!-- DEMAND OVERVIEW CHART CARD -->
+        <!-- Store demand -->
         <div class="bg-white rounded-[18px] p-4 shadow-card border border-slate-100">
           <div class="flex items-center justify-between mb-2.5">
             <div>
@@ -170,7 +143,6 @@
             </span>
           </div>
 
-          <!-- Clean Vector Chart with Gradient Fill -->
           <div class="h-28 w-full relative pt-2">
             <svg viewBox="0 0 320 90" class="w-full h-full overflow-visible">
               <defs>
@@ -189,25 +161,24 @@
             </svg>
           </div>
 
-          <!-- Day Labels -->
           <div class="flex items-center justify-between text-[10.5px] font-medium text-slate-400 pt-1 px-1">
             <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span class="text-[#2A4FD6] font-bold">Sat</span><span>Sun</span>
           </div>
         </div>
 
-        <!-- RECENT INQUIRIES SECTION (Cult / Underground Anime) -->
+        <!-- Recent inquiries -->
         <div class="bg-white rounded-[18px] p-4 shadow-card border border-slate-100">
           <div class="flex items-center justify-between mb-3">
             <h3 class="font-display text-[14px] font-bold text-[#0B1B4A]">Recent Inquiries</h3>
-            <span class="text-[12px] font-semibold text-[#2A4FD6]">View All</span>
+            <span class="text-[12px] font-semibold text-[#2A4FD6] cursor-pointer">View All</span>
           </div>
 
           <div class="space-y-3">
-            <!-- Item 1: Lain Iwakura (Pending) -->
-            <div class="flex items-center justify-between p-2 rounded-[14px] hover:bg-slate-50/80 transition">
+            <!-- Inquiry 1 -->
+            <div class="flex items-center justify-between p-2 rounded-[14px] hover:bg-slate-50 transition cursor-pointer">
               <div class="flex items-center space-x-3">
                 <div class="w-11 h-11 rounded-full overflow-hidden flex-shrink-0">
-                  <img src="https://api.dicebear.com/7.x/notionists/svg?seed=LainIwakura&radius=50&backgroundColor=ffd5dc" class="w-full h-full rounded-full object-cover">
+                  <img src="https://api.dicebear.com/7.x/notionists/svg?seed=LainIwakura&radius=50&backgroundColor=ffd5dc" alt="Customer avatar" class="w-full h-full rounded-full object-cover">
                 </div>
                 <div>
                   <div class="flex items-center space-x-1.5">
@@ -225,11 +196,11 @@
               </div>
             </div>
 
-            <!-- Item 2: Kaiji Itou (Confirmed) -->
-            <div class="flex items-center justify-between p-2 rounded-[14px] hover:bg-slate-50/80 transition">
+            <!-- Inquiry 2 -->
+            <div class="flex items-center justify-between p-2 rounded-[14px] hover:bg-slate-50 transition cursor-pointer">
               <div class="flex items-center space-x-3">
                 <div class="w-11 h-11 rounded-full overflow-hidden flex-shrink-0">
-                  <img src="https://api.dicebear.com/7.x/notionists/svg?seed=KaijiItou&radius=50&backgroundColor=c0aede" class="w-full h-full rounded-full object-cover">
+                  <img src="https://api.dicebear.com/7.x/notionists/svg?seed=KaijiItou&radius=50&backgroundColor=c0aede" alt="Customer avatar" class="w-full h-full rounded-full object-cover">
                 </div>
                 <div>
                   <div class="flex items-center space-x-1.5">
@@ -247,11 +218,11 @@
               </div>
             </div>
 
-            <!-- Item 3: Avilio Bruno (Completed) -->
-            <div class="flex items-center justify-between p-2 rounded-[14px] hover:bg-slate-50/80 transition">
+            <!-- Inquiry 3 -->
+            <div class="flex items-center justify-between p-2 rounded-[14px] hover:bg-slate-50 transition cursor-pointer">
               <div class="flex items-center space-x-3">
                 <div class="w-11 h-11 rounded-full overflow-hidden flex-shrink-0">
-                  <img src="https://api.dicebear.com/7.x/notionists/svg?seed=AvilioBruno&radius=50&backgroundColor=b6e3f4" class="w-full h-full rounded-full object-cover">
+                  <img src="https://api.dicebear.com/7.x/notionists/svg?seed=AvilioBruno&radius=50&backgroundColor=b6e3f4" alt="Customer avatar" class="w-full h-full rounded-full object-cover">
                 </div>
                 <div>
                   <div class="flex items-center space-x-1.5">
@@ -268,33 +239,31 @@
                 </span>
               </div>
             </div>
-
           </div>
         </div>
 
       </div>
-
     </div>
 
-    <!-- BOTTOM TAB NAVIGATION (Dock) -->
+    <!-- Bottom navigation dock -->
     <div class="h-[64px] bg-white border-t border-slate-100 flex items-center justify-around px-2 z-20">
       
-      <!-- Home Tab (Active) -->
-      <div class="flex flex-col items-center space-y-0.5 text-[#2A4FD6] flex-1">
+      <!-- Home tab -->
+      <div class="flex flex-col items-center space-y-0.5 text-[#2A4FD6] flex-1 cursor-pointer">
         <svg class="w-5 h-5 fill-current" viewBox="0 0 20 20"><path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z"/></svg>
         <span class="text-[10px] font-bold">Home</span>
       </div>
 
-      <!-- Inquiries Tab -->
-      <div class="flex flex-col items-center space-y-0.5 text-[#6B7290] flex-1 relative">
+      <!-- Inquiries tab -->
+      <div class="flex flex-col items-center space-y-0.5 text-[#6B7290] flex-1 relative cursor-pointer">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
         <span class="text-[10px] font-medium">Inquiries</span>
         <span class="absolute top-0 right-4 w-2 h-2 rounded-full bg-[#FFB020]"></span>
       </div>
 
-      <!-- CENTER ELEVATED CAMERA BUTTON -->
+      <!-- Center camera button -->
       <div class="flex flex-col items-center flex-1 -mt-5 relative z-30">
-        <button onclick="openCameraSim()" class="w-[50px] h-[50px] rounded-full bg-[#2A4FD6] hover:bg-blue-700 text-white shadow-[0_8px_20px_rgba(42,79,214,0.40)] border-[4px] border-white flex items-center justify-center btn-press cursor-pointer">
+        <button onclick="openCameraModal()" class="w-[50px] h-[50px] rounded-full bg-[#2A4FD6] hover:bg-blue-700 text-white shadow-[0_8px_20px_rgba(42,79,214,0.40)] border-[4px] border-white flex items-center justify-center btn-press cursor-pointer">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
             <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -303,52 +272,92 @@
         <span class="text-[9.5px] font-bold text-[#2A4FD6] mt-0.5 tracking-tight">Camera</span>
       </div>
 
-      <!-- Products Tab -->
-      <div class="flex flex-col items-center space-y-0.5 text-[#6B7290] flex-1">
+      <!-- Products tab -->
+      <div class="flex flex-col items-center space-y-0.5 text-[#6B7290] flex-1 cursor-pointer">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
         <span class="text-[10px] font-medium">Products</span>
       </div>
 
-      <!-- Store Profile Tab -->
-      <div class="flex flex-col items-center space-y-0.5 text-[#6B7290] flex-1">
+      <!-- Store tab -->
+      <div class="flex flex-col items-center space-y-0.5 text-[#6B7290] flex-1 cursor-pointer">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
         <span class="text-[10px] font-medium">Store</span>
       </div>
 
     </div>
 
-    <!-- INTERACTIVE CAMERA SIMULATION POPUP -->
-    <div id="camera-modal" class="hidden absolute inset-0 bg-black z-50 flex flex-col justify-between p-6 text-white">
-      <div class="flex items-center justify-between pt-6">
-        <button onclick="closeCameraSim()" class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center text-sm font-bold">✕</button>
-        <span class="font-display text-xs font-bold uppercase tracking-wider text-[#2FD9A0]">AI Shelf Scanner</span>
-        <span class="text-sm">⚡</span>
+    <!-- Camera capture modal -->
+    <div id="camera-modal" class="hidden absolute inset-0 bg-[#0B1B4A] z-50 flex flex-col justify-between p-5 text-white">
+      
+      <!-- Top controls -->
+      <div class="flex items-center justify-between pt-5">
+        <button onclick="closeCameraModal()" class="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center text-sm font-semibold hover:bg-white/25">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+        <span class="font-display text-xs font-semibold tracking-wider text-slate-200 uppercase">Product Photo</span>
+        <button onclick="toggleFlash()" id="flash-btn" class="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center hover:bg-white/25">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        </button>
       </div>
 
-      <div class="my-auto w-full aspect-[4/5] border-2 border-white/40 rounded-[28px] relative flex flex-col items-center justify-center overflow-hidden bg-slate-900/60">
-        <div class="w-10 h-10 border-t-2 border-l-2 border-[#2FD9A0] absolute top-4 left-4"></div>
-        <div class="w-10 h-10 border-t-2 border-r-2 border-[#2FD9A0] absolute top-4 right-4"></div>
-        <div class="w-10 h-10 border-b-2 border-l-2 border-[#2FD9A0] absolute bottom-4 left-4"></div>
-        <div class="w-10 h-10 border-b-2 border-r-2 border-[#2FD9A0] absolute bottom-4 right-4"></div>
+      <!-- Viewfinder area -->
+      <div id="viewfinder" class="my-auto w-full aspect-[4/5] rounded-[24px] relative flex flex-col items-center justify-center overflow-hidden bg-slate-900 border border-white/20">
+        <!-- Frame corner guides -->
+        <div class="w-8 h-8 border-t-2 border-l-2 border-white/80 absolute top-4 left-4 rounded-tl"></div>
+        <div class="w-8 h-8 border-t-2 border-r-2 border-white/80 absolute top-4 right-4 rounded-tr"></div>
+        <div class="w-8 h-8 border-b-2 border-l-2 border-white/80 absolute bottom-4 left-4 rounded-bl"></div>
+        <div class="w-8 h-8 border-b-2 border-r-2 border-white/80 absolute bottom-4 right-4 rounded-br"></div>
+
+        <div id="capture-placeholder" class="text-center px-6">
+          <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-white/10 flex items-center justify-center text-white/60">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          </div>
+          <p class="text-white/80 text-xs font-medium">Position product inside the frame</p>
+        </div>
+
+        <div id="captured-preview" class="hidden absolute inset-0 bg-slate-800 flex items-center justify-center">
+          <img src="https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop&q=80" alt="Captured product" class="w-full h-full object-cover">
+          <span class="absolute bottom-3 left-3 text-[11px] bg-black/60 backdrop-blur px-2 py-1 rounded-md text-slate-200">Photo captured</span>
+        </div>
+      </div>
+
+      <!-- Bottom controls (Capture state) -->
+      <div id="controls-capture" class="flex items-center justify-between px-4 pb-4">
+        <button class="text-xs text-slate-300 font-medium hover:text-white">Gallery</button>
         
-        <p class="text-white/80 text-xs font-medium bg-black/60 px-3.5 py-1.5 rounded-full">
-          Point at item on your shelf
-        </p>
-      </div>
-
-      <div class="flex items-center justify-around pb-6">
-        <span class="text-xs text-slate-400">Gallery</span>
-        <button onclick="simulateSnap()" class="w-16 h-16 rounded-full border-4 border-white p-1 flex items-center justify-center btn-press">
+        <button onclick="handleCapture()" class="w-16 h-16 rounded-full border-4 border-white p-1 flex items-center justify-center btn-press">
           <div class="w-full h-full bg-white rounded-full"></div>
         </button>
-        <span class="text-xs text-slate-400">Flash Auto</span>
+
+        <button class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-slate-300 hover:text-white">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        </button>
       </div>
+
+      <!-- Bottom controls (Review state) -->
+      <div id="controls-review" class="hidden flex items-center justify-between px-2 pb-4">
+        <button onclick="handleRetake()" class="px-5 py-2.5 rounded-full bg-white/15 text-xs font-semibold text-white hover:bg-white/25 btn-press">
+          Retake
+        </button>
+        
+        <button onclick="handleConfirmPhoto()" class="px-6 py-2.5 rounded-full bg-[#2A4FD6] text-xs font-semibold text-white hover:bg-blue-600 shadow-md btn-press">
+          Use Photo
+        </button>
+      </div>
+
+    </div>
+
+    <!-- Success toast -->
+    <div id="toast" class="hidden absolute top-14 left-6 right-6 bg-[#0B1B4A] text-white py-2.5 px-4 rounded-xl shadow-lg border border-slate-700 flex items-center justify-between z-40 transition-all">
+      <span class="text-xs font-medium text-slate-100" id="toast-text">Photo saved to upload queue</span>
+      <span class="w-2 h-2 rounded-full bg-[#2FD9A0]"></span>
     </div>
 
   </div>
 
   <script>
     let isLive = true;
+    let flashOn = false;
 
     function toggleStoreStatus() {
       isLive = !isLive;
@@ -369,27 +378,55 @@
       }
     }
 
-    function openCameraSim() {
+    function openCameraModal() {
       document.getElementById('camera-modal').classList.remove('hidden');
+      resetCameraState();
     }
 
-    function closeCameraSim() {
+    function closeCameraModal() {
       document.getElementById('camera-modal').classList.add('hidden');
+      resetCameraState();
     }
 
-    function simulateSnap() {
-      const modal = document.getElementById('camera-modal');
-      modal.innerHTML = `
-        <div class="my-auto text-center text-white p-6">
-          <div class="w-12 h-12 border-3 border-t-[#2FD9A0] border-white/20 rounded-full animate-spin mx-auto mb-4"></div>
-          <p class="font-display font-bold text-base text-white">AI Extracting Product...</p>
-          <p class="text-xs text-slate-400 mt-1">Listing goes live in 5s</p>
-        </div>
-      `;
+    function toggleFlash() {
+      flashOn = !flashOn;
+      const btn = document.getElementById('flash-btn');
+      btn.className = flashOn 
+        ? 'w-9 h-9 rounded-full bg-[#FFB020] text-[#0B1B4A] flex items-center justify-center'
+        : 'w-9 h-9 rounded-full bg-white/15 flex items-center justify-center hover:bg-white/25';
+    }
+
+    function handleCapture() {
+      document.getElementById('capture-placeholder').classList.add('hidden');
+      document.getElementById('captured-preview').classList.remove('hidden');
+      document.getElementById('controls-capture').classList.add('hidden');
+      document.getElementById('controls-review').classList.remove('hidden');
+    }
+
+    function handleRetake() {
+      resetCameraState();
+    }
+
+    function handleConfirmPhoto() {
+      closeCameraModal();
+      showToast('Photo saved to upload flow');
+    }
+
+    function resetCameraState() {
+      document.getElementById('capture-placeholder').classList.remove('hidden');
+      document.getElementById('captured-preview').classList.add('hidden');
+      document.getElementById('controls-capture').classList.remove('hidden');
+      document.getElementById('controls-review').classList.add('hidden');
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      const text = document.getElementById('toast-text');
+      text.textContent = message;
+      toast.classList.remove('hidden');
       setTimeout(() => {
-        closeCameraSim();
-        location.reload();
-      }, 1500);
+        toast.classList.add('hidden');
+      }, 2400);
     }
   </script>
 </body>
