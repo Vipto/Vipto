@@ -1,0 +1,24 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /products/{productId} {
+      // Reads remain open so buyers can browse all products
+      allow read: if true;
+
+      // Only allow product creation if shopId is provided as a non-empty string
+      allow create: if request.resource.data.shopId is string
+                    && request.resource.data.shopId != '';
+
+      // Only allow product updates if shopId remains a non-empty string and cannot be reassigned
+      allow update: if request.resource.data.shopId is string
+                    && request.resource.data.shopId != ''
+                    && request.resource.data.shopId == resource.data.shopId;
+
+      // Only allow product deletion if the existing document has a valid non-empty shopId
+      allow delete: if resource.data.shopId is string
+                    && resource.data.shopId != '';
+    }
+  }
+}
