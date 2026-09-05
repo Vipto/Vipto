@@ -294,12 +294,12 @@
 
       <!-- CENTER ELEVATED CAMERA BUTTON -->
       <div class="flex flex-col items-center flex-1 -mt-5 relative z-30">
-        <div class="w-[50px] h-[50px] rounded-full bg-[#2A4FD6] text-white shadow-[0_8px_20px_rgba(42,79,214,0.40)] border-[4px] border-white flex items-center justify-center btn-press cursor-pointer">
+        <button onclick="openCameraSim()" class="w-[50px] h-[50px] rounded-full bg-[#2A4FD6] hover:bg-blue-700 text-white shadow-[0_8px_20px_rgba(42,79,214,0.40)] border-[4px] border-white flex items-center justify-center btn-press cursor-pointer">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
             <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
           </svg>
-        </div>
+        </button>
         <span class="text-[9.5px] font-bold text-[#2A4FD6] mt-0.5 tracking-tight">Camera</span>
       </div>
 
@@ -315,6 +315,34 @@
         <span class="text-[10px] font-medium">Store</span>
       </div>
 
+    </div>
+
+    <!-- INTERACTIVE CAMERA SIMULATION POPUP -->
+    <div id="camera-modal" class="hidden absolute inset-0 bg-black z-50 flex flex-col justify-between p-6 text-white">
+      <div class="flex items-center justify-between pt-6">
+        <button onclick="closeCameraSim()" class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center text-sm font-bold">✕</button>
+        <span class="font-display text-xs font-bold uppercase tracking-wider text-[#2FD9A0]">AI Shelf Scanner</span>
+        <span class="text-sm">⚡</span>
+      </div>
+
+      <div class="my-auto w-full aspect-[4/5] border-2 border-white/40 rounded-[28px] relative flex flex-col items-center justify-center overflow-hidden bg-slate-900/60">
+        <div class="w-10 h-10 border-t-2 border-l-2 border-[#2FD9A0] absolute top-4 left-4"></div>
+        <div class="w-10 h-10 border-t-2 border-r-2 border-[#2FD9A0] absolute top-4 right-4"></div>
+        <div class="w-10 h-10 border-b-2 border-l-2 border-[#2FD9A0] absolute bottom-4 left-4"></div>
+        <div class="w-10 h-10 border-b-2 border-r-2 border-[#2FD9A0] absolute bottom-4 right-4"></div>
+        
+        <p class="text-white/80 text-xs font-medium bg-black/60 px-3.5 py-1.5 rounded-full">
+          Point at item on your shelf
+        </p>
+      </div>
+
+      <div class="flex items-center justify-around pb-6">
+        <span class="text-xs text-slate-400">Gallery</span>
+        <button onclick="simulateSnap()" class="w-16 h-16 rounded-full border-4 border-white p-1 flex items-center justify-center btn-press">
+          <div class="w-full h-full bg-white rounded-full"></div>
+        </button>
+        <span class="text-xs text-slate-400">Flash Auto</span>
+      </div>
     </div>
 
   </div>
@@ -339,6 +367,29 @@
         text.className = 'font-display text-[10.5px] font-bold text-slate-500 uppercase tracking-wide';
         text.textContent = 'Closed';
       }
+    }
+
+    function openCameraSim() {
+      document.getElementById('camera-modal').classList.remove('hidden');
+    }
+
+    function closeCameraSim() {
+      document.getElementById('camera-modal').classList.add('hidden');
+    }
+
+    function simulateSnap() {
+      const modal = document.getElementById('camera-modal');
+      modal.innerHTML = `
+        <div class="my-auto text-center text-white p-6">
+          <div class="w-12 h-12 border-3 border-t-[#2FD9A0] border-white/20 rounded-full animate-spin mx-auto mb-4"></div>
+          <p class="font-display font-bold text-base text-white">AI Extracting Product...</p>
+          <p class="text-xs text-slate-400 mt-1">Listing goes live in 5s</p>
+        </div>
+      `;
+      setTimeout(() => {
+        closeCameraSim();
+        location.reload();
+      }, 1500);
     }
   </script>
 </body>
