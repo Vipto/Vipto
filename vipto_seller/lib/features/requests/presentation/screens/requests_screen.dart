@@ -1,18 +1,16 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'package:vipto_seller/core/theme/app_theme.dart';
 import 'package:vipto_seller/core/widgets/vipto_widgets.dart';
 import 'package:vipto_seller/features/requests/domain/request_model.dart';
 
+/// Lets a seller respond to buyer availability requests for their shop.
 class RequestsScreen extends StatefulWidget {
   final String shopId;
 
-  const RequestsScreen({
-    super.key,
-    required this.shopId,
-  });
+  const RequestsScreen({super.key, required this.shopId});
 
   @override
   State<RequestsScreen> createState() => _RequestsScreenState();
@@ -20,870 +18,994 @@ class RequestsScreen extends StatefulWidget {
 
 class _RequestsScreenState extends State<RequestsScreen>
     with SingleTickerProviderStateMixin {
-
-  late Stream<QuerySnapshot> _requestStream;
-  late TabController _tabController;
+  late final TabController _tabController;
+  late Stream<QuerySnapshot<Map<String, dynamic>>> _requestStream;
+  final Set<String> _updatingRequestIds = <String>{};
+  bool _showArchivedConfirmed = false;
 
   @override
   void initState() {
     super.initState();
+    _tabController = TabController(length: 3, vsync: this)
+      ..addListener(_onTabChanged);
+    _loadRequests();
+  }
 
-    _tabController = TabController(length: 4, vsync: this);
-
-    // ✅ FIX: widget.shopId used safely here
+  void _loadRequests() {
     _requestStream = FirebaseFirestore.instance
         .collection('requests')
         .where('shopId', isEqualTo: widget.shopId)
-       // .orderBy('createdAt', descending: true)
         .snapshots();
+  }
+
+  void _onTabChanged() {
+    if (!_tabController.indexIsChanging && mounted) setState(() {});
+  }
+
+  Future<void> _refreshRequests() async {
+    await FirebaseFirestore.instance
+        .collection('requests')
+        .where('shopId', isEqualTo: widget.shopId)
+        .get();
+    if (mounted) setState(_loadRequests);
+  }
+
+  Future<void> _clearConfirmedRequests(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> confirmedDocs,
+  ) async {
+    final shouldClear = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Clear confirmed requests?'),
+        content: const Text(
+          'These requests will be removed from your active list but will remain available in Request History.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.vBlue),
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+    if (shouldClear != true || !mounted) return;
+
+    try {
+      final batch = FirebaseFirestore.instance.batch();
+      for (final doc in confirmedDocs) {
+        batch.update(doc.reference, {'sellerArchivedAt': FieldValue.serverTimestamp()});
+      }
+      await batch.commit();
+      if (mounted) {
+        ViptoSnackbar.show(
+          context,
+          message: 'Confirmed requests moved to Request History.',
+          isSuccess: true,
+        );
+      }
+    } on FirebaseException catch (error) {
+      if (mounted) {
+        ViptoSnackbar.show(
+          context,
+          message: error.message ?? 'Couldn\'t clear confirmed requests. Please try again.',
+          isError: true,
+        );
+      }
+    }
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
+    _tabController
+      ..removeListener(_onTabChanged)
+      ..dispose();
     super.dispose();
   }
 
-  Future<void> _updateStatus(String requestId, String status) async {
-    await FirebaseFirestore.instance
-        .collection('requests')
-        .doc(requestId)
-        .update({
-      'status': status,
-      'respondedAt': DateTime.now().toIso8601String(),
-    });
-  }
+  Future<void> _respondToRequest(
+    RequestModel request,
+    RequestStatus status,
+  ) async {
+    if (_updatingRequestIds.contains(request.id)) return;
 
-  void _confirm(String id) async {
+    setState(() => _updatingRequestIds.add(request.id));
     HapticFeedback.lightImpact();
-    await _updateStatus(id, 'confirmed');
-    ViptoSnackbar.show(
-      context,
-      message: "✓ Buyer notified — they're on the way!",
-      isSuccess: true,
-    );
-  }
-
-  void _reject(String id) async {
-    HapticFeedback.lightImpact();
-    await _updateStatus(id, 'rejected');
-    ViptoSnackbar.show(
-      context,
-      message: "Request rejected",
-      isError: true,
-    );
-  }
-
-  List<QueryDocumentSnapshot> _filterDocs(
-      List<QueryDocumentSnapshot> docs, int tabIndex) {
-    switch (tabIndex) {
-      case 1:
-        return docs.where((d) => (d['status'] ?? '') == 'pending').toList();
-      case 2:
-        return docs.where((d) => (d['status'] ?? '') == 'confirmed').toList();
-      case 3:
-        return docs.where((d) => (d['status'] ?? '') == 'rejected').toList();
-      default:
-        return docs;
+    try {
+      await FirebaseFirestore.instance
+          .collection('requests')
+          .doc(request.id)
+          .update({
+            'status': status == RequestStatus.confirmed
+                ? 'confirmed'
+                : 'rejected',
+            'respondedAt': FieldValue.serverTimestamp(),
+          });
+      if (!mounted) return;
+      ViptoSnackbar.show(
+        context,
+        message: status == RequestStatus.confirmed
+            ? 'Availability confirmed. The buyer has been notified.'
+            : 'Marked as unavailable. The buyer has been notified.',
+        isSuccess: status == RequestStatus.confirmed,
+        isError: status == RequestStatus.rejected,
+      );
+    } on FirebaseException catch (error) {
+      if (mounted) {
+        ViptoSnackbar.show(
+          context,
+          message:
+              error.message ??
+              'Couldn\'t update this request. Please try again.',
+          isError: true,
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ViptoSnackbar.show(
+          context,
+          message: 'Couldn\'t update this request. Please try again.',
+          isError: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _updatingRequestIds.remove(request.id));
     }
+  }
+
+  Future<void> _rejectRequest(RequestModel request) async {
+    final shouldReject = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Mark as unavailable?'),
+        content: Text(
+          'The buyer will be told that ${request.productName} is not currently in stock.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton.tonal(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(foregroundColor: AppColors.vRed),
+            child: const Text('Mark unavailable'),
+          ),
+        ],
+      ),
+    );
+    if (shouldReject == true && mounted) {
+      await _respondToRequest(request, RequestStatus.rejected);
+    }
+  }
+
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> _filteredDocs(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) {
+    String? requiredStatus;
+    switch (_tabController.index) {
+      case 0:
+        requiredStatus = 'pending';
+        break;
+      case 1:
+        requiredStatus = 'confirmed';
+        break;
+      case 2:
+        requiredStatus = 'rejected';
+        break;
+    }
+    if (requiredStatus == null) return docs;
+    return docs
+        .where((doc) => (doc.data()['status'] ?? 'pending') == requiredStatus)
+        .where((doc) =>
+            requiredStatus != 'confirmed' ||
+            _showArchivedConfirmed ||
+            doc.data()['sellerArchivedAt'] == null)
+        .toList();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FB),
-      body: Column(
+      backgroundColor: AppColors.vGray,
+      body: SafeArea(
+        bottom: false,
+        child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: _requestStream,
+          builder: (context, snapshot) {
+            final docs = snapshot.data?.docs ?? const [];
+            final counts = _RequestCounts.from(docs);
+            return Column(
+              children: [
+                _RequestsHeader(pendingCount: counts.pending),
+                _RequestTabs(controller: _tabController, counts: counts),
+                Expanded(child: _buildBody(snapshot, docs)),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBody(
+    AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>> snapshot,
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) {
+    if (snapshot.hasError) {
+      return _RequestErrorState(onRetry: () => setState(_loadRequests));
+    }
+    if (snapshot.connectionState == ConnectionState.waiting &&
+        !snapshot.hasData) {
+      return const _RequestsSkeletonList();
+    }
+    final filtered = _filteredDocs(docs);
+    if (filtered.isEmpty) {
+      return _EmptyRequestsState(tabIndex: _tabController.index);
+    }
+
+    final activeConfirmed = docs
+        .where((doc) => doc.data()['status'] == 'confirmed')
+        .where((doc) => doc.data()['sellerArchivedAt'] == null)
+        .toList();
+    final archivedConfirmed = docs
+        .where((doc) => doc.data()['status'] == 'confirmed')
+        .where((doc) => doc.data()['sellerArchivedAt'] != null)
+        .length;
+    return LayoutBuilder(
+      builder: (context, constraints) => RefreshIndicator(
+        color: AppColors.vBlue,
+        onRefresh: _refreshRequests,
+        child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
-          // ─── TOP BAR ───
-          Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF1E3A8A), Color(0xFF1A3380)],
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Color(0x451E3A8A),
-                  blurRadius: 16,
-                  offset: Offset(0, 2),
-                ),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: constraints.maxWidth > 680 ? 640 : double.infinity,
+            ),
+            child: Column(
+              children: [
+                if (_tabController.index == 0)
+                  const _ResponseHint(),
+                if (_tabController.index == 1)
+                  _HistoryToolbar(
+                    activeCount: activeConfirmed.length,
+                    archivedCount: archivedConfirmed,
+                    showingArchived: _showArchivedConfirmed,
+                    onToggleArchive: () => setState(
+                      () => _showArchivedConfirmed = !_showArchivedConfirmed,
+                    ),
+                    onClear: activeConfirmed.isEmpty
+                        ? null
+                        : () => _clearConfirmedRequests(activeConfirmed),
+                  ),
+                ...filtered.map((doc) {
+                  final request = RequestModel.fromMap(doc.data(), doc.id);
+                  return _RequestCard(
+                    request: request,
+                    isUpdating: _updatingRequestIds.contains(request.id),
+                    onConfirm: () =>
+                        _respondToRequest(request, RequestStatus.confirmed),
+                    onReject: () => _rejectRequest(request),
+                  );
+                }),
               ],
             ),
-            child: SafeArea(
-              bottom: false,
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: 56,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: StreamBuilder<QuerySnapshot>(
-                        stream: _requestStream,
-                        builder: (context, snapshot) {
-                          final docs = snapshot.data?.docs ?? [];
-                          final pendingCount = docs
-                              .where((d) => (d['status'] ?? '') == 'pending')
-                              .length;
+          ),
+        ],
+        ),
+      ),
+    );
+  }
+}
 
-                          return Row(
-                            children: [
-                              const Text(
-                                'Buyer Requests',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontFamily: 'Nunito',
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -0.3,
-                                ),
-                              ),
-                              const Spacer(),
-                              if (pendingCount > 0)
-                                _PendingBadge(count: pendingCount),
-                            ],
-                          );
-                        },
-                      ),
-                    ),
-                  ),
+class _RequestsHeader extends StatelessWidget {
+  final int pendingCount;
+  const _RequestsHeader({required this.pendingCount});
 
-                  // Filter Tabs
-                  StreamBuilder<QuerySnapshot>(
-                    stream: _requestStream,
-                    builder: (context, snapshot) {
-                      final docs = snapshot.data?.docs ?? [];
-                      final pendingCount = docs
-                          .where((d) => (d['status'] ?? '') == 'pending')
-                          .length;
-
-                      return _FilterTabs(
-                        controller: _tabController,
-                        pendingCount: pendingCount,
-                      );
-                    },
-                  ),
-                ],
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(colors: [AppColors.vBlue, Color(0xFF1D4ED8)]),
+    ),
+    child: Row(
+      children: [
+        const Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Buyer requests',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              SizedBox(height: 4),
+              Text(
+                'Confirm availability so buyers can plan their visit.',
+                style: TextStyle(
+                  color: Color(0xFFDCE8FF),
+                  fontSize: 13,
+                  height: 1.35,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (pendingCount > 0)
+          Semantics(
+            label: '$pendingCount pending requests',
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .18),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                '$pendingCount pending',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
+                ),
               ),
             ),
           ),
+      ],
+    ),
+  );
+}
 
-          // ─── BODY ───
+class _RequestTabs extends StatelessWidget {
+  final TabController controller;
+  final _RequestCounts counts;
+  const _RequestTabs({required this.controller, required this.counts});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    color: Colors.white,
+    child: TabBar(
+      controller: controller,
+      isScrollable: true,
+      tabAlignment: TabAlignment.start,
+      labelColor: AppColors.vBlue,
+      unselectedLabelColor: AppColors.vSub,
+      indicatorColor: AppColors.vBlue,
+      indicatorWeight: 3,
+      labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          tabs: [
+            Tab(text: 'Pending (${counts.pending})'),
+            Tab(text: 'Confirmed (${counts.confirmed})'),
+            Tab(text: 'Unavailable (${counts.unavailable})'),
+          ],
+        ),
+      );
+}
+
+class _RequestCounts {
+  final int pending;
+  final int confirmed;
+  final int unavailable;
+
+  const _RequestCounts({
+    required this.pending,
+    required this.confirmed,
+    required this.unavailable,
+  });
+
+  factory _RequestCounts.from(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) {
+    return _RequestCounts(
+      pending: docs.where((doc) => doc.data()['status'] == 'pending').length,
+      confirmed: docs
+          .where((doc) => doc.data()['status'] == 'confirmed')
+          .where((doc) => doc.data()['sellerArchivedAt'] == null)
+          .length,
+      unavailable: docs.where((doc) => doc.data()['status'] == 'rejected').length,
+    );
+  }
+}
+
+class _HistoryToolbar extends StatelessWidget {
+  final int activeCount;
+  final int archivedCount;
+  final bool showingArchived;
+  final VoidCallback onToggleArchive;
+  final VoidCallback? onClear;
+
+  const _HistoryToolbar({
+    required this.activeCount,
+    required this.archivedCount,
+    required this.showingArchived,
+    required this.onToggleArchive,
+    required this.onClear,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
           Expanded(
-            child: StreamBuilder<QuerySnapshot>(
-              stream: _requestStream,
-              builder: (context, snapshot) {
-                if (!snapshot.hasData) {
-                  return const _RequestsSkeletonList();
-                }
-
-                return AnimatedBuilder(
-                  animation: _tabController,
-                  builder: (context, _) {
-                    final allDocs = snapshot.data!.docs;
-                    final filtered =
-                        _filterDocs(allDocs, _tabController.index);
-
-                    if (filtered.isEmpty) {
-                      return _EmptyRequestsState(
-                          tabIndex: _tabController.index);
-                    }
-
-                    return ListView(
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.only(top: 8, bottom: 80),
-                      children: [
-                        // Swipe hint
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.swipe_rounded,
-                                size: 13,
-                                color: Color(0xFF94A3B8),
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                'Swipe right to confirm  •  left to reject',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontFamily: 'DM Sans',
-                                  color: const Color(0xFF94A3B8),
-                                  letterSpacing: 0.2,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        ...filtered.map((doc) {
-                          final data =
-                              doc.data() as Map<String, dynamic>;
-                          final request =
-                              RequestModel.fromMap(data, doc.id);
-                          final isPending =
-                              request.status == RequestStatus.pending;
-
-                          return Dismissible(
-                            key: ValueKey(request.id),
-                            direction: isPending
-                                ? DismissDirection.horizontal
-                                : DismissDirection.none,
-                            confirmDismiss: (direction) async {
-                              if (direction ==
-                                  DismissDirection.startToEnd) {
-                                _confirm(request.id);
-                              } else {
-                                _reject(request.id);
-                              }
-                              return false;
-                            },
-                            background:
-                                _SwipeBackground(isConfirm: true),
-                            secondaryBackground:
-                                _SwipeBackground(isConfirm: false),
-                            child: _RequestCard(
-                              request: request,
-                              onConfirm: isPending
-                                  ? () => _confirm(request.id)
-                                  : null,
-                              onReject: isPending
-                                  ? () => _reject(request.id)
-                                  : null,
-                            ),
-                          );
-                        }).toList(),
-                      ],
-                    );
-                  },
-                );
-              },
+            child: Text(
+              showingArchived ? 'Request History' : 'Recent confirmations',
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.vSub,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
+          if (archivedCount > 0)
+            TextButton(
+              onPressed: onToggleArchive,
+              child: Text(showingArchived ? 'Show recent' : 'History ($archivedCount)'),
+            ),
+          if (!showingArchived && activeCount > 0)
+            TextButton(
+              onPressed: onClear,
+              child: const Text('Clear all'),
+            ),
         ],
       ),
     );
   }
 }
 
-// ─────────────────────────────────────────────
-// PENDING BADGE
-// ─────────────────────────────────────────────
-class _PendingBadge extends StatefulWidget {
-  final int count;
-
-  const _PendingBadge({required this.count});
-
+class _ResponseHint extends StatelessWidget {
+  const _ResponseHint();
   @override
-  State<_PendingBadge> createState() => _PendingBadgeState();
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: AppColors.vLight,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: AppColors.vBorder),
+    ),
+    child: const Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.info_outline_rounded, color: AppColors.vBlue, size: 19),
+        SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            'Review each request and choose whether the item is available. Buyers are notified after you respond.',
+            style: TextStyle(color: AppColors.vText, fontSize: 12, height: 1.4),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
-class _PendingBadgeState extends State<_PendingBadge>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-  late Animation<double> _pulse;
+class _RequestCard extends StatelessWidget {
+  final RequestModel request;
+  final bool isUpdating;
+  final VoidCallback onConfirm;
+  final VoidCallback onReject;
+  const _RequestCard({
+    required this.request,
+    required this.isUpdating,
+    required this.onConfirm,
+    required this.onReject,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isPending = request.status == RequestStatus.pending;
+    final isConfirmed = request.status == RequestStatus.confirmed;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      color: isConfirmed ? const Color(0xFFF0FDF4) : Colors.white,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: isPending
+              ? AppColors.vAmber.withValues(alpha: .55)
+              : AppColors.vBorderLight,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _RequestProductImage(
+                  request: request,
+                  confirmed: isConfirmed,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        request.productName.isEmpty
+                            ? 'Requested item'
+                            : request.productName,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.vText,
+                        ),
+                      ),
+                      if (request.brand.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          request.brand,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.vSub,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                _StatusBadge(status: request.status),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 12,
+              runSpacing: 6,
+              children: [
+                _RequestDetail(
+                  icon: Icons.person_outline_rounded,
+                  text: request.buyerPhone.isEmpty
+                      ? 'Buyer details unavailable'
+                      : request.buyerPhone,
+                ),
+                if (request.timeAgo.isNotEmpty)
+                  _RequestDetail(
+                    icon: Icons.schedule_rounded,
+                    text: request.timeAgo,
+                  ),
+              ],
+            ),
+            if (isPending) ...[
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 14),
+                child: Divider(height: 1),
+              ),
+              const Text(
+                'Is this item available?',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.vText,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: isUpdating ? null : onConfirm,
+                      icon: isUpdating
+                          ? const SizedBox.square(
+                              dimension: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.check_rounded, size: 18),
+                      label: Text(isUpdating ? 'Updating…' : 'Available'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(46),
+                        backgroundColor: AppColors.vBlue,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: isUpdating ? null : onReject,
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      label: const Text('Unavailable'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(46),
+                        foregroundColor: AppColors.vRed,
+                        side: const BorderSide(color: AppColors.vBorderLight),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ] else ...[
+              const SizedBox(height: 12),
+              _OutcomeMessage(confirmed: isConfirmed),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RequestProductImage extends StatefulWidget {
+  final RequestModel request;
+  final bool confirmed;
+
+  const _RequestProductImage({
+    required this.request,
+    required this.confirmed,
+  });
+
+  static final Map<String, String> _productImageCache = {};
+
+  @override
+  State<_RequestProductImage> createState() => _RequestProductImageState();
+}
+
+class _RequestProductImageState extends State<_RequestProductImage> {
+  Future<String?>? _imageFuture;
 
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1500),
-    )..repeat(reverse: true);
-    _pulse = Tween<double>(begin: 0.8, end: 1.0)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
+    _initImageFuture();
   }
 
   @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
+  void didUpdateWidget(covariant _RequestProductImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.request.id != widget.request.id ||
+        oldWidget.request.imageUrl != widget.request.imageUrl ||
+        oldWidget.request.productId != widget.request.productId) {
+      _initImageFuture();
+    }
+  }
+
+  void _initImageFuture() {
+    final directUrl = widget.request.imageUrl.trim();
+    if (directUrl.isNotEmpty) {
+      _imageFuture = Future.value(directUrl);
+      return;
+    }
+
+    final pId = widget.request.productId.trim();
+    if (pId.isEmpty) {
+      _imageFuture = Future.value(null);
+      return;
+    }
+
+    if (_RequestProductImage._productImageCache.containsKey(pId)) {
+      _imageFuture =
+          Future.value(_RequestProductImage._productImageCache[pId]);
+      return;
+    }
+
+    _imageFuture = FirebaseFirestore.instance
+        .collection('products')
+        .doc(pId)
+        .get()
+        .then((doc) {
+      if (doc.exists) {
+        final data = doc.data();
+        final url =
+            (data?['imageUrl'] ?? data?['productImageUrl'] ?? '') as String;
+        if (url.isNotEmpty) {
+          _RequestProductImage._productImageCache[pId] = url;
+          return url;
+        }
+      }
+      return null;
+    }).catchError((_) => null);
+  }
+
+  void _showImagePreview(BuildContext context, String imageUrl) {
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(16),
+        child: Stack(
+          alignment: Alignment.topRight,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Image.network(
+                imageUrl,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) => Container(
+                  padding: const EdgeInsets.all(20),
+                  color: Colors.white,
+                  child: const Text('Failed to load image'),
+                ),
+              ),
+            ),
+            IconButton(
+              onPressed: () => Navigator.pop(context),
+              icon: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: const BoxDecoration(
+                  color: Colors.black54,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.close, color: Colors.white, size: 20),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _pulse,
-      builder: (context, _) {
-        return Opacity(
-          opacity: _pulse.value,
-          child: Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.18),
-              borderRadius: BorderRadius.circular(100),
-            ),
-            child: Text(
-              '${widget.count} new',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 11,
-                fontFamily: 'DM Sans',
-                fontWeight: FontWeight.w600,
+    return FutureBuilder<String?>(
+      future: _imageFuture,
+      builder: (context, snapshot) {
+        final imageUrl = snapshot.data;
+        if (imageUrl != null && imageUrl.isNotEmpty) {
+          return GestureDetector(
+            onTap: () => _showImagePreview(context, imageUrl),
+            child: Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.vBorderLight),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x0A000000),
+                    blurRadius: 4,
+                    offset: Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(11),
+                child: Image.network(
+                  imageUrl,
+                  fit: BoxFit.cover,
+                  loadingBuilder: (context, child, loadingProgress) {
+                    if (loadingProgress == null) return child;
+                    return Container(
+                      color: AppColors.vGray,
+                      child: const Center(
+                        child: SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.vBlue,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                  errorBuilder: (context, error, stackTrace) => _CategoryIcon(
+                    category: widget.request.category,
+                    confirmed: widget.confirmed,
+                  ),
+                ),
               ),
             ),
-          ),
+          );
+        }
+
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: AppColors.vGray,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Center(
+              child: SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.vBlue,
+                ),
+              ),
+            ),
+          );
+        }
+
+        return _CategoryIcon(
+          category: widget.request.category,
+          confirmed: widget.confirmed,
         );
       },
     );
   }
 }
 
-// ─────────────────────────────────────────────
-// FILTER TABS
-// ─────────────────────────────────────────────
-class _FilterTabs extends StatelessWidget {
-  final TabController controller;
-  final int pendingCount;
-
-  const _FilterTabs({
-    required this.controller,
-    required this.pendingCount,
-  });
-
+class _CategoryIcon extends StatelessWidget {
+  final String category;
+  final bool confirmed;
+  const _CategoryIcon({required this.category, required this.confirmed});
   @override
   Widget build(BuildContext context) {
-    final labels = [
-      'All',
-      pendingCount > 0 ? 'Pending ($pendingCount)' : 'Pending',
-      'Confirmed',
-      'Rejected',
-    ];
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
-      child: Row(
-        children: List.generate(labels.length, (i) {
-          return AnimatedBuilder(
-            animation: controller,
-            builder: (context, _) {
-              final isActive = controller.index == i;
-              return GestureDetector(
-                onTap: () => controller.animateTo(i),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  margin: const EdgeInsets.only(right: 8),
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 14, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: isActive
-                        ? Colors.white
-                        : Colors.white.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(100),
-                  ),
-                  child: Text(
-                    labels[i],
-                    style: TextStyle(
-                      color: isActive
-                          ? const Color(0xFF1E3A8A)
-                          : Colors.white,
-                      fontSize: 12,
-                      fontFamily: 'DM Sans',
-                      fontWeight: isActive
-                          ? FontWeight.w700
-                          : FontWeight.w400,
-                    ),
-                  ),
-                ),
-              );
-            },
-          );
-        }),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────
-// SWIPE BACKGROUND
-// ─────────────────────────────────────────────
-class _SwipeBackground extends StatelessWidget {
-  final bool isConfirm;
-
-  const _SwipeBackground({required this.isConfirm});
-
-  @override
-  Widget build(BuildContext context) {
+    final icon = switch (category.toLowerCase()) {
+      'tv' => Icons.tv_rounded,
+      'fan' => Icons.air_rounded,
+      'phone' => Icons.smartphone_rounded,
+      'ac' => Icons.ac_unit_rounded,
+      'laptop' => Icons.laptop_mac_rounded,
+      _ => Icons.inventory_2_rounded,
+    };
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      width: 56,
+      height: 56,
       decoration: BoxDecoration(
-        color: isConfirm
-            ? const Color(0xFF10B981)
-            : const Color(0xFFEF4444),
-        borderRadius: BorderRadius.circular(14),
+        color: confirmed ? AppColors.vGreenLight : AppColors.vGray,
+        borderRadius: BorderRadius.circular(12),
       ),
-      alignment:
-          isConfirm ? Alignment.centerLeft : Alignment.centerRight,
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            isConfirm
-                ? Icons.check_circle_rounded
-                : Icons.cancel_rounded,
-            color: Colors.white,
-            size: 28,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            isConfirm ? 'AVAILABLE' : 'NOT IN STOCK',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 10,
-              fontFamily: 'DM Sans',
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.6,
-            ),
-          ),
-        ],
-      ),
+      child: Icon(icon, color: confirmed ? AppColors.vGreen : AppColors.vSub),
     );
   }
 }
 
-// ─────────────────────────────────────────────
-// REQUEST CARD
-// ─────────────────────────────────────────────
-class _RequestCard extends StatefulWidget {
-  final RequestModel request;
-  final VoidCallback? onConfirm;
-  final VoidCallback? onReject;
-
-  const _RequestCard({
-    required this.request,
-    this.onConfirm,
-    this.onReject,
-  });
-
+class _RequestDetail extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  const _RequestDetail({required this.icon, required this.text});
   @override
-  State<_RequestCard> createState() => _RequestCardState();
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 15, color: AppColors.vSub),
+      const SizedBox(width: 5),
+      Text(text, style: const TextStyle(fontSize: 12, color: AppColors.vSub)),
+    ],
+  );
 }
 
-class _RequestCardState extends State<_RequestCard>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _tapCtrl;
-
+class _OutcomeMessage extends StatelessWidget {
+  final bool confirmed;
+  const _OutcomeMessage({required this.confirmed});
   @override
-  void initState() {
-    super.initState();
-    _tapCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 80),
-      lowerBound: 0.98,
-      upperBound: 1.0,
-      value: 1.0,
-    );
-  }
-
-  @override
-  void dispose() {
-    _tapCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isPending = widget.request.status == RequestStatus.pending;
-    final isConfirmed = widget.request.status == RequestStatus.confirmed;
-    final isRejected = widget.request.status == RequestStatus.rejected;
-
-    return ScaleTransition(
-      scale: _tapCtrl,
-      child: Opacity(
-        opacity: isRejected ? 0.65 : 1.0,
-        child: Container(
-          margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-          decoration: BoxDecoration(
-            color: isConfirmed
-                ? const Color(0xFFF0FDF4)
-                : Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border(
-              left: BorderSide(
-                color: isPending
-                    ? const Color(0xFFF59E0B)
-                    : isConfirmed
-                        ? const Color(0xFF10B981)
-                        : const Color(0xFFE2E8F0),
-                width: 3,
-              ),
-            ),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x0C000000),
-                blurRadius: 10,
-                offset: Offset(0, 3),
-              ),
-              BoxShadow(
-                color: Color(0x06000000),
-                blurRadius: 3,
-                offset: Offset(0, 1),
-              ),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Icon box
-                    Container(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        color: isConfirmed
-                            ? const Color(0xFFD1FAE5)
-                            : const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        _iconForCategory(widget.request.category),
-                        size: 22,
-                        color: isConfirmed
-                            ? const Color(0xFF10B981)
-                            : const Color(0xFF94A3B8),
-                      ),
-                    ),
-
-                    const SizedBox(width: 12),
-
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  widget.request.productName,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontFamily: 'Nunito',
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF0F172A),
-                                  ),
-                                ),
-                              ),
-                              _StatusBadge(status: widget.request.status),
-                            ],
-                          ),
-
-                          const SizedBox(height: 5),
-
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.person_rounded,
-                                size: 12,
-                                color: Color(0xFF94A3B8),
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                'Buyer: ${widget.request.buyerPhone}',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontFamily: 'DM Sans',
-                                  color: Color(0xFF64748B),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-
-                // Action buttons (pending only)
-                if (isPending) ...[
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _ActionButton(
-                          label: '✓  Available',
-                          isPrimary: true,
-                          onTap: () {
-                            HapticFeedback.lightImpact();
-                            widget.onConfirm?.call();
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _ActionButton(
-                          label: '✕  Not in stock',
-                          isPrimary: false,
-                          onTap: () {
-                            HapticFeedback.lightImpact();
-                            widget.onReject?.call();
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-
-                // Confirmed message
-                if (isConfirmed) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFD1FAE5),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(
-                          Icons.directions_walk_rounded,
-                          size: 14,
-                          color: Color(0xFF059669),
-                        ),
-                        SizedBox(width: 6),
-                        Text(
-                          "Buyer notified — they're on the way!",
-                          style: TextStyle(
-                            color: Color(0xFF064E3B),
-                            fontSize: 12,
-                            fontFamily: 'DM Sans',
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(
+      color: confirmed ? AppColors.vGreenLight : AppColors.vGray,
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Row(
+      children: [
+        Icon(
+          confirmed
+              ? Icons.check_circle_outline_rounded
+              : Icons.info_outline_rounded,
+          size: 17,
+          color: confirmed ? AppColors.vGreenDark : AppColors.vSub,
+        ),
+        const SizedBox(width: 7),
+        Text(
+          confirmed
+              ? 'Buyer notified that this is available.'
+              : 'Buyer notified that this is unavailable.',
+          style: TextStyle(
+            fontSize: 12,
+            color: confirmed ? AppColors.vGreenDark : AppColors.vSub,
+            fontWeight: FontWeight.w600,
           ),
         ),
-      ),
-    );
-  }
-
-  IconData _iconForCategory(String category) {
-    switch (category.toLowerCase()) {
-      case 'tv':
-        return Icons.tv;
-      case 'fan':
-        return Icons.air;
-      case 'phone':
-        return Icons.smartphone;
-      case 'ac':
-        return Icons.ac_unit;
-      case 'laptop':
-        return Icons.laptop;
-      default:
-        return Icons.inventory_2_rounded;
-    }
-  }
+      ],
+    ),
+  );
 }
 
-// ─────────────────────────────────────────────
-// ACTION BUTTON
-// ─────────────────────────────────────────────
-class _ActionButton extends StatefulWidget {
-  final String label;
-  final bool isPrimary;
-  final VoidCallback onTap;
-
-  const _ActionButton({
-    required this.label,
-    required this.isPrimary,
-    required this.onTap,
-  });
-
-  @override
-  State<_ActionButton> createState() => _ActionButtonState();
-}
-
-class _ActionButtonState extends State<_ActionButton>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 80),
-      lowerBound: 0.96,
-      upperBound: 1.0,
-      value: 1.0,
-    );
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTapDown: (_) => _ctrl.reverse(),
-      onTapUp: (_) {
-        _ctrl.forward();
-        widget.onTap();
-      },
-      onTapCancel: () => _ctrl.forward(),
-      child: ScaleTransition(
-        scale: _ctrl,
-        child: Container(
-          height: 44,
-          decoration: BoxDecoration(
-            color: widget.isPrimary
-                ? const Color(0xFF1E3A8A)
-                : const Color(0xFFF1F5F9),
-            borderRadius: BorderRadius.circular(10),
-            border: widget.isPrimary
-                ? null
-                : Border.all(color: const Color(0xFFE2E8F0)),
-            boxShadow: widget.isPrimary
-                ? const [
-                    BoxShadow(
-                      color: Color(0x3D1E3A8A),
-                      blurRadius: 10,
-                      offset: Offset(0, 4),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Center(
-            child: Text(
-              widget.label,
-              style: TextStyle(
-                color: widget.isPrimary
-                    ? Colors.white
-                    : const Color(0xFF64748B),
-                fontSize: 13,
-                fontFamily: 'Nunito',
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────
-// STATUS BADGE
-// ─────────────────────────────────────────────
 class _StatusBadge extends StatelessWidget {
   final RequestStatus status;
-
   const _StatusBadge({required this.status});
-
   @override
   Widget build(BuildContext context) {
-    Color bg;
-    Color text;
-    String label;
-
-    switch (status) {
-      case RequestStatus.pending:
-        bg = const Color(0xFFFEF3C7);
-        text = const Color(0xFF92400E);
-        label = 'PENDING';
-        break;
-      case RequestStatus.confirmed:
-        bg = const Color(0xFFD1FAE5);
-        text = const Color(0xFF064E3B);
-        label = 'CONFIRMED';
-        break;
-      case RequestStatus.rejected:
-        bg = const Color(0xFFF1F5F9);
-        text = const Color(0xFF64748B);
-        label = 'REJECTED';
-        break;
-    }
-
+    final (label, background, foreground) = switch (status) {
+      RequestStatus.pending => (
+        'Pending',
+        const Color(0xFFFEF3C7),
+        const Color(0xFF92400E),
+      ),
+      RequestStatus.confirmed => (
+        'Confirmed',
+        AppColors.vGreenLight,
+        AppColors.vGreenDark,
+      ),
+      RequestStatus.rejected => (
+        'Unavailable',
+        AppColors.vGray,
+        AppColors.vSub,
+      ),
+    };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(100),
+        color: background,
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 9,
-          fontFamily: 'DM Sans',
+          color: foreground,
+          fontSize: 11,
           fontWeight: FontWeight.w700,
-          color: text,
-          letterSpacing: 0.4,
         ),
       ),
     );
   }
 }
 
-// ─────────────────────────────────────────────
-// EMPTY STATE
-// ─────────────────────────────────────────────
 class _EmptyRequestsState extends StatelessWidget {
   final int tabIndex;
-
   const _EmptyRequestsState({required this.tabIndex});
-
   @override
   Widget build(BuildContext context) {
-    final messages = [
-      ['📭', 'No requests yet', 'Buyers will appear here when they check availability'],
-      ['🎉', 'All caught up!', 'No pending requests right now'],
-      ['✅', 'No confirmations yet', 'Confirmed requests will appear here'],
-      ['🗑️', 'No rejections', 'Rejected requests will appear here'],
-    ];
-
-    final m = messages[tabIndex.clamp(0, 3)];
-
+    final content = switch (tabIndex) {
+      1 => (
+        Icons.done_all_rounded,
+        'All caught up',
+        'There are no buyer requests waiting for a response.',
+      ),
+      2 => (
+        Icons.check_circle_outline_rounded,
+        'No confirmed requests',
+        'Requests you mark available will appear here.',
+      ),
+      3 => (
+        Icons.inventory_2_outlined,
+        'No unavailable requests',
+        'Requests marked unavailable will appear here.',
+      ),
+      _ => (
+        Icons.inbox_outlined,
+        'No buyer requests yet',
+        'New availability requests from buyers will appear here.',
+      ),
+    };
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(40),
+        padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
               width: 72,
               height: 72,
-              decoration: BoxDecoration(
-                color: const Color(0xFFEEF2FF),
+              decoration: const BoxDecoration(
+                color: AppColors.vLight,
                 shape: BoxShape.circle,
               ),
-              child: Center(
-                child: Text(m[0], style: const TextStyle(fontSize: 30)),
-              ),
+              child: Icon(content.$1, size: 34, color: AppColors.vBlue),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
             Text(
-              m[1],
+              content.$2,
               style: const TextStyle(
-                fontSize: 17,
-                fontFamily: 'Nunito',
+                fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF0F172A),
+                color: AppColors.vText,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 7),
             Text(
-              m[2],
+              content.$3,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                fontSize: 12,
-                fontFamily: 'DM Sans',
-                color: Color(0xFF64748B),
-                height: 1.5,
+                fontSize: 13,
+                color: AppColors.vSub,
+                height: 1.4,
               ),
             ),
           ],
@@ -893,110 +1015,53 @@ class _EmptyRequestsState extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────
-// SKELETON
-// ─────────────────────────────────────────────
+class _RequestErrorState extends StatelessWidget {
+  final VoidCallback onRetry;
+  const _RequestErrorState({required this.onRetry});
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.cloud_off_rounded, size: 44, color: AppColors.vSub),
+          const SizedBox(height: 16),
+          const Text(
+            'Couldn\'t load requests',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 7),
+          const Text(
+            'Check your connection and try again.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.vSub),
+          ),
+          const SizedBox(height: 18),
+          FilledButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Try again'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class _RequestsSkeletonList extends StatelessWidget {
   const _RequestsSkeletonList();
-
   @override
-  Widget build(BuildContext context) {
-    return ListView.builder(
-      padding: const EdgeInsets.only(top: 8),
-      itemCount: 4,
-      itemBuilder: (context, i) => _SkeletonCard(),
-    );
-  }
-}
-
-class _SkeletonCard extends StatefulWidget {
-  @override
-  State<_SkeletonCard> createState() => _SkeletonCardState();
-}
-
-class _SkeletonCardState extends State<_SkeletonCard>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-  late Animation<double> _anim;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    )..repeat();
-    _anim = Tween<double>(begin: -1, end: 2)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  Widget _shimmer({double height = 14, double? width, double radius = 6}) {
-    return AnimatedBuilder(
-      animation: _anim,
-      builder: (context, _) {
-        return Container(
-          width: width,
-          height: height,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(radius),
-            gradient: LinearGradient(
-              colors: const [
-                Color(0xFFE2E8F0),
-                Color(0xFFF1F5F9),
-                Color(0xFFE2E8F0),
-              ],
-              stops: [
-                (_anim.value - 1).clamp(0.0, 1.0),
-                _anim.value.clamp(0.0, 1.0),
-                (_anim.value + 1).clamp(0.0, 1.0),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-      padding: const EdgeInsets.all(14),
+  Widget build(BuildContext context) => ListView.builder(
+    padding: const EdgeInsets.all(16),
+    itemCount: 4,
+    itemBuilder: (_, index) => Container(
+      height: 168,
+      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x08000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(16),
       ),
-      child: Row(
-        children: [
-          _shimmer(height: 52, width: 52, radius: 12),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _shimmer(height: 14, width: 140),
-                const SizedBox(height: 8),
-                _shimmer(height: 10, width: 100),
-                const SizedBox(height: 8),
-                _shimmer(height: 10, width: 60),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+    ),
+  );
 }
