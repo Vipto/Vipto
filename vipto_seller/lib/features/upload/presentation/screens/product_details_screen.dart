@@ -14,6 +14,7 @@ class ProductDetailsScreen extends StatefulWidget {
   final String? initialName;
   final String? initialPrice;
   final String? initialCategory;
+  final String? initialDescription;
 
   const ProductDetailsScreen({
     super.key,
@@ -25,6 +26,7 @@ class ProductDetailsScreen extends StatefulWidget {
     this.initialName,
     this.initialPrice,
     this.initialCategory,
+    this.initialDescription,
   });
 
   @override
@@ -37,6 +39,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
   late final TextEditingController _nameController;
   late final TextEditingController _priceController;
   late final TextEditingController _categoryController;
+  late final TextEditingController _descriptionController;
 
   String? _selectedCategory;
   bool _isSaving = false;
@@ -70,6 +73,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
     _priceController = TextEditingController(text: widget.initialPrice ?? '');
     _categoryController =
         TextEditingController(text: widget.initialCategory ?? '');
+    _descriptionController =
+        TextEditingController(text: widget.initialDescription ?? '');
     _selectedCategory = (widget.initialCategory != null &&
             widget.initialCategory!.isNotEmpty &&
             _suggestedCategories.contains(widget.initialCategory))
@@ -90,6 +95,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
     _nameController.dispose();
     _priceController.dispose();
     _categoryController.dispose();
+    _descriptionController.dispose();
     _buttonCtrl.dispose();
     super.dispose();
   }
@@ -126,6 +132,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
         "name": "",
         "category": "",
         "price": "",
+        "description": "",
         "imageCount": count.toString(),
         "createdAt": DateTime.now().toIso8601String(),
       });
@@ -155,6 +162,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
     final name = _nameController.text.trim();
     final price = _priceController.text.trim();
     final category = _categoryController.text.trim();
+    final description = _descriptionController.text.trim();
 
     // Price is optional, but if entered, it must be valid
     if (price.isNotEmpty) {
@@ -180,6 +188,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
           "name": name,
           "category": category,
           "price": price,
+          "description": description,
           if (_imageUrls.isNotEmpty) "imageUrls": _imageUrls,
           "updatedAt": DateTime.now().toIso8601String(),
         });
@@ -206,6 +215,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
           "name": name,
           "category": category,
           "price": price,
+          "description": description,
           "imageCount": count.toString(),
           "createdAt": DateTime.now().toIso8601String(),
         });
@@ -544,6 +554,47 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
                         ),
                       );
                     }).toList(),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // ─── DESCRIPTION FIELD ───
+                  _fieldLabel('DESCRIPTION (OPTIONAL)'),
+                  const SizedBox(height: 8),
+                  _inputContainer(
+                    child: TextField(
+                      controller: _descriptionController,
+                      maxLines: 4,
+                      minLines: 2,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        color: AppColors.vText,
+                        fontFamily: 'DM Sans',
+                        fontWeight: FontWeight.w500,
+                      ),
+                      decoration: const InputDecoration(
+                        border: InputBorder.none,
+                        hintText: 'e.g. Brand new, includes warranty and box',
+                        hintStyle: TextStyle(
+                          color: AppColors.vSub,
+                          fontSize: 14,
+                          fontFamily: 'DM Sans',
+                        ),
+                        prefixIcon: Padding(
+                          padding: EdgeInsets.only(bottom: 36),
+                          child: Icon(
+                            Icons.description_outlined,
+                            color: AppColors.vBlue,
+                            size: 20,
+                          ),
+                        ),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                      ),
+                    ),
                   ),
 
                   const SizedBox(height: 32),
@@ -993,13 +1044,13 @@ class _SaveButton extends StatelessWidget {
                         Icon(
                           isEdit
                               ? Icons.check_circle_outline_rounded
-                              : Icons.check_circle_rounded,
+                              : Icons.cloud_upload_rounded,
                           color: Colors.white,
                           size: 20,
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          isEdit ? 'Save Changes' : 'Save & List Product',
+                          isEdit ? 'Save Changes' : 'Upload Product',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 16,

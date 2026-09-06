@@ -127,6 +127,7 @@ class ViptoSellerApp extends StatelessWidget {
             final initialName = args['initialName'] as String?;
             final initialPrice = args['initialPrice'] as String?;
             final initialCategory = args['initialCategory'] as String?;
+            final initialDescription = args['initialDescription'] as String?;
 
             return _buildRoute(
               ProductDetailsScreen(
@@ -138,6 +139,7 @@ class ViptoSellerApp extends StatelessWidget {
                 initialName: initialName,
                 initialPrice: initialPrice,
                 initialCategory: initialCategory,
+                initialDescription: initialDescription,
               ),
               settings,
             );

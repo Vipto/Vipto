@@ -893,6 +893,8 @@ class _ProductGridTileState extends State<_ProductGridTile>
                               initialName: rawName,
                               initialPrice: price,
                               initialCategory: category,
+                              initialDescription:
+                                  widget.data['description']?.toString() ?? '',
                               imageCount: imageUrls.isNotEmpty
                                   ? imageUrls.length
                                   : (int.tryParse(

@@ -6,6 +6,7 @@ class ProductModel {
   final List<String> imageUrls;
   final String price;
   final int imageCount;
+  final String description;
 
   const ProductModel({
     required this.id,
@@ -15,6 +16,7 @@ class ProductModel {
     this.imageUrls = const [],
     required this.price,
     required this.imageCount,
+    this.description = '',
   });
 
   factory ProductModel.fromMap(
@@ -47,6 +49,7 @@ class ProductModel {
       imageUrls: urls,
       price: map['price']?.toString() ?? '',
       imageCount: count,
+      description: map['description']?.toString() ?? '',
     );
   }
 
@@ -58,6 +61,7 @@ class ProductModel {
       'imageUrls': imageUrls,
       'price': price,
       'imageCount': imageCount.toString(),
+      'description': description,
     };
   }
 
