@@ -24,6 +24,7 @@ class AppRoutes {
   static const String storeLocation = '/store-location';
   static const String main = '/main';
   static const String uploadStep1 = '/upload/step1';
+  static const String cameraCapture = '/camera-capture';
   static const String uploadStep2 = '/upload/step2';
   static const String uploadStep3 = '/upload/step3';
 }
