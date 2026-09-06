@@ -107,49 +107,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
     });
   }
 
-  Future<void> _skipAndSave() async {
-    if (_isEditMode) {
-      Navigator.pop(context);
-      return;
-    }
 
-    setState(() => _isSaving = true);
-    try {
-      final primaryUrl =
-          _imageUrls.isNotEmpty ? _imageUrls.first : widget.imageUrl;
-      final count = _imageUrls.isNotEmpty ? _imageUrls.length : widget.imageCount;
-
-      await FirebaseFirestore.instance.collection('products').add({
-        "shopId": widget.shopId,
-        "imageUrl": primaryUrl,
-        "imageUrls": _imageUrls,
-        "name": "",
-        "category": "",
-        "price": "",
-        "imageCount": count.toString(),
-        "createdAt": DateTime.now().toIso8601String(),
-      });
-
-      if (!mounted) return;
-
-      setState(() => _isSaving = false);
-      Navigator.popUntil(context, (route) => route.isFirst);
-
-      ViptoSnackbar.show(
-        context,
-        message: 'Product listed! Tap on it anytime to add details.',
-        isSuccess: true,
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isSaving = false);
-      ViptoSnackbar.show(
-        context,
-        message: 'Failed to save: $e',
-        isError: true,
-      );
-    }
-  }
 
   Future<void> _saveProduct() async {
     final name = _nameController.text.trim();
@@ -329,7 +287,6 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
           _DetailsTopBar(
             isEdit: _isEditMode,
             isSaving: _isSaving,
-            onSkip: _isEditMode ? null : _skipAndSave,
             onDelete: _isEditMode ? _confirmDelete : null,
           ),
 
@@ -605,13 +562,11 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
 class _DetailsTopBar extends StatelessWidget {
   final bool isEdit;
   final bool isSaving;
-  final VoidCallback? onSkip;
   final VoidCallback? onDelete;
 
   const _DetailsTopBar({
     required this.isEdit,
     required this.isSaving,
-    this.onSkip,
     this.onDelete,
   });
 
@@ -667,26 +622,6 @@ class _DetailsTopBar extends StatelessWidget {
                       Icons.delete_outline_rounded,
                       color: Color(0xFFFCA5A5),
                       size: 22,
-                    ),
-                  ),
-                if (!isEdit && onSkip != null)
-                  TextButton(
-                    onPressed: isSaving ? null : onSkip,
-                    style: TextButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                    ),
-                    child: const Text(
-                      'Skip & List',
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 13,
-                        fontFamily: 'DM Sans',
-                        fontWeight: FontWeight.w600,
-                      ),
                     ),
                   ),
               ],

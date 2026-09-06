@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'package:vipto_seller/core/theme/app_theme.dart';
+import 'package:vipto_seller/core/constants/app_constants.dart';
 
 import 'package:vipto_seller/features/home/presentation/screens/home_screen.dart';
 import 'package:vipto_seller/features/products/presentation/screens/products_screen.dart';
@@ -112,6 +113,14 @@ class _MainScaffoldState
           () =>
               _currentIndex = i,
         ),
+        onCameraTap: () {
+          HapticFeedback.mediumImpact();
+          Navigator.pushNamed(
+            context,
+            AppRoutes.uploadStep1,
+            arguments: widget.phone,
+          );
+        },
       ),
     );
   }
@@ -189,12 +198,13 @@ const SizedBox(height: 6),
 class _BottomNav
     extends StatelessWidget {
   final int currentIndex;
-
   final ValueChanged<int> onTap;
+  final VoidCallback onCameraTap;
 
   const _BottomNav({
     required this.currentIndex,
     required this.onTap,
+    required this.onCameraTap,
   });
 
   @override
@@ -203,7 +213,6 @@ class _BottomNav
       decoration:
           const BoxDecoration(
         color: AppColors.white,
-
         border: Border(
           top: BorderSide(
             color:
@@ -212,57 +221,123 @@ class _BottomNav
           ),
         ),
       ),
-
       padding: EdgeInsets.only(
-        top: 8,
-
+        top: 6,
         bottom:
             MediaQuery.of(context)
                     .padding
                     .bottom +
-                8,
+                6,
       ),
-
       child: Row(
         children: [
           _NavItem(
             icon:
                 Icons.home_rounded,
-
             label: 'Home',
-
             isActive:
                 currentIndex == 0,
-
             onTap: () => onTap(0),
           ),
-
-        
-
+          _NavItem(
+            icon:
+                Icons.inventory_2_rounded,
+            label: 'Products',
+            isActive:
+                currentIndex == 1,
+            onTap: () => onTap(1),
+          ),
+          _CenterCameraButton(onTap: onCameraTap),
           _NavItem(
             icon:
                 Icons.chat_bubble_rounded,
-
             label: 'Requests',
-
             isActive:
                 currentIndex == 2,
-
             onTap: () => onTap(2),
           ),
-
           _NavItem(
             icon:
                 Icons.person_rounded,
-
             label: 'Profile',
-
             isActive:
                 currentIndex == 3,
-
             onTap: () => onTap(3),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CenterCameraButton extends StatefulWidget {
+  final VoidCallback onTap;
+
+  const _CenterCameraButton({required this.onTap});
+
+  @override
+  State<_CenterCameraButton> createState() => _CenterCameraButtonState();
+}
+
+class _CenterCameraButtonState extends State<_CenterCameraButton>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 80),
+      lowerBound: 0.92,
+      upperBound: 1.0,
+      value: 1.0,
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) => _ctrl.reverse(),
+      onTapUp: (_) {
+        _ctrl.forward();
+        widget.onTap();
+      },
+      onTapCancel: () => _ctrl.forward(),
+      behavior: HitTestBehavior.opaque,
+      child: ScaleTransition(
+        scale: _ctrl,
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 4),
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF2563EB), Color(0xFF1E3A8A)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF1E3A8A).withValues(alpha: 0.38),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: const Icon(
+            Icons.camera_alt_rounded,
+            color: Colors.white,
+            size: 24,
+          ),
+        ),
       ),
     );
   }

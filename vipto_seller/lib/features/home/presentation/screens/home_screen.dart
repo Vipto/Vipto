@@ -4,7 +4,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'package:vipto_seller/core/theme/app_theme.dart';
 import 'package:vipto_seller/core/constants/app_constants.dart';
-import 'package:vipto_seller/features/upload/presentation/screens/upload_screens.dart';
 import 'package:vipto_seller/features/upload/presentation/screens/product_details_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -1373,11 +1372,10 @@ class _UploadFABState extends State<_UploadFAB>
       },
       onTapUp: (_) {
         _tapCtrl.forward();
-        Navigator.push(
+        Navigator.pushNamed(
           context,
-          MaterialPageRoute(
-            builder: (_) => UploadProductScreen(phone: widget.phone),
-          ),
+          AppRoutes.uploadStep1,
+          arguments: widget.phone,
         );
       },
       onTapCancel: () => _tapCtrl.forward(),

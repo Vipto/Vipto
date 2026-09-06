@@ -95,7 +95,8 @@ class ViptoSellerApp extends StatelessWidget {
               settings,
             );
 
-          // PRODUCT UPLOAD STEP 1
+          // PRODUCT UPLOAD STEP 1 / CAMERA QUICK CAPTURE
+          case AppRoutes.cameraCapture:
           case AppRoutes.uploadStep1:
             final phone =
                 settings.arguments as String? ?? '';
