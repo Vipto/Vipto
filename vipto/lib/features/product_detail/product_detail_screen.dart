@@ -115,7 +115,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ProductDetailSummary(price: product.price),
+                      ProductDetailSummary(
+                        price: product.price,
+                        description: product.description,
+                      ),
                       const SizedBox(height: AppSpacing.xxl),
                       ProductStoreCard(shop: shop),
                       const SizedBox(height: AppSpacing.lg),

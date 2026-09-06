@@ -25,27 +25,27 @@ class ShopModel {
   });
 
   factory ShopModel.fromMap(Map<String, dynamic> map, String id) {
-  final location = map['location'] as Map<String, dynamic>? ?? {};
+    final location = map['location'] as Map<String, dynamic>? ?? {};
 
-  return ShopModel(
-    shopId: id,
-    shopName: map['shopName']?.toString() ?? '',
-    ownerId: map['ownerId']?.toString() ?? '',
-    phone: map['phone']?.toString() ?? '',
-    address: map['address']?.toString() ?? '',
-    category: map['category']?.toString() ?? '',
-    isVerified: map['isVerified']?.toString() ?? 'false',
+    return ShopModel(
+      shopId: id,
+      shopName: (map['shopName'] ?? map['name'] ?? 'Nearby Store').toString(),
+      ownerId: map['ownerId']?.toString() ?? id,
+      phone: (map['phone'] ?? id).toString(),
+      address: map['address']?.toString() ?? '',
+      category: map['category']?.toString() ?? '',
+      isVerified: map['isVerified']?.toString() ?? 'false',
 
-    createdAt: map['createdAt'] is Timestamp
-        ? (map['createdAt'] as Timestamp)
-            .toDate()
-            .toIso8601String()
-        : map['createdAt']?.toString() ?? '',
+      createdAt: map['createdAt'] is Timestamp
+          ? (map['createdAt'] as Timestamp)
+              .toDate()
+              .toIso8601String()
+          : map['createdAt']?.toString() ?? '',
 
-    lat: location['lat']?.toString() ?? '0',
-    lng: location['lng']?.toString() ?? '0',
-  );
-}
+      lat: (location['lat'] ?? map['lat'] ?? '0').toString(),
+      lng: (location['lng'] ?? map['lng'] ?? '0').toString(),
+    );
+  }
 
   bool get verified => isVerified == 'true';
   double get latDouble => double.tryParse(lat) ?? 0.0;

@@ -7,6 +7,7 @@ class ProductModel {
   final String category;
   final String price;
   final String createdAt;
+  final String description;
 
   const ProductModel({
     required this.productId,
@@ -16,6 +17,7 @@ class ProductModel {
     required this.category,
     required this.price,
     required this.createdAt,
+    this.description = '',
   });
 
  factory ProductModel.fromMap(Map<String, dynamic> map, String id) {
@@ -26,6 +28,7 @@ class ProductModel {
     name: map['name']?.toString() ?? '',
     category: map['category']?.toString() ?? '',
     price: map['price']?.toString() ?? '0',
+    description: map['description']?.toString() ?? '',
 
     createdAt: map['createdAt'] is Timestamp
         ? (map['createdAt'] as Timestamp)

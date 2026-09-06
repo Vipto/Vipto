@@ -67,6 +67,7 @@ class FirestoreService {
           .collection(AppConstants.productsCollection)
           .get();
       final List<ProductWithShop> results = [];
+      final Map<String, ShopModel?> shopCache = {};
 
       for (final doc in productsSnap.docs) {
         final product = ProductModel.fromMap(doc.data(), doc.id);
@@ -74,13 +75,41 @@ class FirestoreService {
         // Skip incomplete products or products whose shop no longer exists.
         if (product.name.isEmpty || product.shopId.isEmpty) continue;
 
-        final shopDoc = await _db
-            .collection(AppConstants.shopsCollection)
-            .doc(product.shopId)
-            .get();
-        if (!shopDoc.exists || shopDoc.data() == null) continue;
+        ShopModel? shop = shopCache[product.shopId];
+        if (shop == null && !shopCache.containsKey(product.shopId)) {
+          // 1. Check 'shops' collection
+          var shopDoc = await _db
+              .collection(AppConstants.shopsCollection)
+              .doc(product.shopId)
+              .get();
 
-        final shop = ShopModel.fromMap(shopDoc.data()!, shopDoc.id);
+          // 2. Fallback: check 'users' collection (where seller profiles are stored)
+          if (!shopDoc.exists || shopDoc.data() == null) {
+            shopDoc = await _db
+                .collection(AppConstants.usersCollection)
+                .doc(product.shopId)
+                .get();
+          }
+
+          // 3. Fallback: check phone with/without +91 prefix
+          if (!shopDoc.exists || shopDoc.data() == null) {
+            final altPhone = product.shopId.startsWith('+91')
+                ? product.shopId.substring(3)
+                : '+91${product.shopId}';
+            shopDoc = await _db
+                .collection(AppConstants.usersCollection)
+                .doc(altPhone)
+                .get();
+          }
+
+          if (shopDoc.exists && shopDoc.data() != null) {
+            shop = ShopModel.fromMap(shopDoc.data()!, shopDoc.id);
+          }
+          shopCache[product.shopId] = shop;
+        }
+
+        if (shop == null) continue;
+
         final shopLat = double.tryParse(shop.lat);
         final shopLng = double.tryParse(shop.lng);
 

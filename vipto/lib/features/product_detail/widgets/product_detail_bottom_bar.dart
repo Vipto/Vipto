@@ -232,6 +232,16 @@ class ProductDetailSummary extends StatelessWidget {
             height: 1.1,
           ),
         ),
+        if (description.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            description,
+            style: AppTypography.body.copyWith(
+              color: AppColorPalette.textPrimary,
+              height: 1.5,
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpacing.sm),
         Text(
           'Available at a nearby store. Send a request to confirm stock.',
