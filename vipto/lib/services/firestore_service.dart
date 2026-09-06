@@ -56,65 +56,68 @@ class FirestoreService {
     return UserModel.fromMap(doc.data()!, doc.id);
   }
 
-  // ─── Products + Shops ────────────────────────────────────────────────────────
-Future<List<ProductWithShop>> fetchNearbyProducts({
-  required double userLat,
-  required double userLng,
-  double radiusKm = AppConstants.nearbyRadiusKm,
-}) async {
+  // ─── Products + Shops ──────────────────────────────────────────────────────
+  Future<List<ProductWithShop>> fetchNearbyProducts({
+    required double userLat,
+    required double userLng,
+    double radiusKm = AppConstants.nearbyRadiusKm,
+  }) async {
+    try {
+      final productsSnap = await _db
+          .collection(AppConstants.productsCollection)
+          .get();
+      final List<ProductWithShop> results = [];
 
-  try {
+      for (final doc in productsSnap.docs) {
+        final product = ProductModel.fromMap(doc.data(), doc.id);
 
-    final productsSnap = await _db
-        .collection(AppConstants.productsCollection)
-        .get();
+        // Skip incomplete products or products whose shop no longer exists.
+        if (product.name.isEmpty || product.shopId.isEmpty) continue;
 
-    final List<ProductWithShop> results = [];
+        final shopDoc = await _db
+            .collection(AppConstants.shopsCollection)
+            .doc(product.shopId)
+            .get();
+        if (!shopDoc.exists || shopDoc.data() == null) continue;
 
-    for (final doc in productsSnap.docs) {
+        final shop = ShopModel.fromMap(shopDoc.data()!, shopDoc.id);
+        final shopLat = double.tryParse(shop.lat);
+        final shopLng = double.tryParse(shop.lng);
 
-      final data = doc.data();
+        // A shop without valid coordinates cannot be considered nearby.
+        if (shopLat == null ||
+            shopLng == null ||
+            shopLat < -90 ||
+            shopLat > 90 ||
+            shopLng < -180 ||
+            shopLng > 180) {
+          continue;
+        }
 
-      final product = ProductModel.fromMap(data, doc.id);
+        final distanceKm = LocationService.instance.distanceBetween(
+          userLat,
+          userLng,
+          shopLat,
+          shopLng,
+        );
+        if (distanceKm > radiusKm) continue;
 
-      // Skip invalid products
-      if (product.name.isEmpty) {
-        continue;
+        results.add(
+          ProductWithShop(
+            product: product,
+            shop: shop,
+            distanceKm: distanceKm,
+          ),
+        );
       }
 
-      final shop = ShopModel(
-        shopId: product.shopId,
-        shopName: 'Nearby Store',
-        ownerId: '',
-        phone: product.shopId,
-        address: 'Pune',
-        category: product.category.isEmpty
-            ? 'Other'
-            : product.category,
-        isVerified: 'true',
-        createdAt: '',
-        lat: userLat.toString(),
-        lng: userLng.toString(),
-      );
-
-      results.add(
-        ProductWithShop(
-          product: product,
-          shop: shop,
-          distanceKm: 1.2,
-        ),
-      );
+      results.sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
+      return results;
+    } catch (e) {
+      print('FIRESTORE ERROR: $e');
+      return [];
     }
-
-    return results;
-
-  } catch (e) {
-
-    print('FIRESTORE ERROR: $e');
-
-    return [];
   }
-}
 
   // ─── Requests ────────────────────────────────────────────────────────────────
 
