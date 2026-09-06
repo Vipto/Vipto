@@ -1,1 +1,34 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"vipto-india","appId":"1:878020037425:android:ab750d5074904ae600fe10","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"vipto-india","configurations":{"android":"1:878020037425:android:ab750d5074904ae600fe10","web":"1:878020037425:web:aa43600e88a6e5e700fe10"}}}}}}
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "vipto-india",
+          "appId": "1:878020037425:android:ab750d5074904ae600fe10",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "vipto-india",
+          "configurations": {
+            "android": "1:878020037425:android:ab750d5074904ae600fe10",
+            "web": "1:878020037425:web:aa43600e88a6e5e700fe10"
+          }
+        }
+      }
+    }
+  },
+  "emulators": {
+    "firestore": {
+      "port": 8080
+    },
+    "ui": {
+      "enabled": true,
+      "port": 4000
+    }
+  }
+}
