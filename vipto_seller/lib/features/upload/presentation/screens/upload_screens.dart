@@ -20,12 +20,14 @@ class UploadProductScreen extends StatefulWidget {
   State<UploadProductScreen> createState() => _UploadProductScreenState();
 }
 
+enum UploadState { idle, uploading, failed, retrying }
+
 class _UploadProductScreenState extends State<UploadProductScreen>
     with TickerProviderStateMixin {
   final ImagePicker _picker = ImagePicker();
   final List<XFile> _images = [];
 
-  bool _uploading = false;
+  UploadState _uploadState = UploadState.idle;
 
   late AnimationController _buttonCtrl;
   late AnimationController _headerCtrl;
@@ -92,7 +94,13 @@ class _UploadProductScreenState extends State<UploadProductScreen>
   Future<void> _uploadProduct() async {
     if (_images.isEmpty) return;
 
-    setState(() => _uploading = true);
+    if (_uploadState == UploadState.uploading || _uploadState == UploadState.retrying) return;
+
+    setState(() {
+      _uploadState = _uploadState == UploadState.failed
+          ? UploadState.retrying
+          : UploadState.uploading;
+    });
 
     try {
       final shopId = widget.phone;
@@ -140,7 +148,7 @@ class _UploadProductScreenState extends State<UploadProductScreen>
       final uploadedCount = _images.length;
 
       setState(() {
-        _uploading = false;
+        _uploadState = UploadState.idle;
         _images.clear();
       });
 
@@ -155,14 +163,7 @@ class _UploadProductScreenState extends State<UploadProductScreen>
       debugPrint('Product upload failed: $error\n$stackTrace');
       if (!mounted) return;
 
-      setState(() => _uploading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Something went wrong while uploading your product. Please try again.',
-          ),
-        ),
-      );
+      setState(() => _uploadState = UploadState.failed);
     }
   }
 
@@ -224,12 +225,23 @@ class _UploadProductScreenState extends State<UploadProductScreen>
             ),
           ),
 
-          // ─── UPLOAD BUTTON ───
-          _UploadButton(
-            uploading: _uploading,
-            enabled: _images.isNotEmpty,
-            count: _images.length,
-            onTap: _uploadProduct,
+          // ─── UPLOAD BUTTON OR ERROR STATE ───
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            child: (_uploadState == UploadState.failed ||
+                    _uploadState == UploadState.retrying)
+                ? _UploadErrorArea(
+                    key: const ValueKey('error'),
+                    isRetrying: _uploadState == UploadState.retrying,
+                    onRetry: _uploadProduct,
+                  )
+                : _UploadButton(
+                    key: const ValueKey('button'),
+                    uploading: _uploadState == UploadState.uploading,
+                    enabled: _images.isNotEmpty,
+                    count: _images.length,
+                    onTap: _uploadProduct,
+                  ),
           ),
         ],
       ),
@@ -807,6 +819,218 @@ class _GridImageTileState extends State<_GridImageTile>
 }
 
 // ─────────────────────────────────────────────
+// UPLOAD ERROR STATE
+// ─────────────────────────────────────────────
+class _UploadErrorArea extends StatefulWidget {
+  final bool isRetrying;
+  final VoidCallback onRetry;
+
+  const _UploadErrorArea({super.key, required this.isRetrying, required this.onRetry});
+
+  @override
+  State<_UploadErrorArea> createState() => _UploadErrorAreaState();
+}
+
+class _UploadErrorAreaState extends State<_UploadErrorArea>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+  late Animation<Offset> _slide;
+  late Animation<double> _fade;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 350),
+    );
+    _slide = Tween<Offset>(begin: const Offset(0, 0.2), end: Offset.zero)
+        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic));
+    _fade = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
+    _ctrl.forward();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _fade,
+      child: SlideTransition(
+        position: _slide,
+        child: Container(
+          color: const Color(0xFFF4F6FB),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEF2F2),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFFCA5A5).withValues(alpha: 0.5)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.error_outline_rounded, color: Color(0xFFEF4444)),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Upload Failed',
+                          style: TextStyle(
+                            color: Color(0xFF991B1B),
+                            fontSize: 16,
+                            fontFamily: 'Nunito',
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    "We couldn't upload your product. Please check your internet connection and try again.",
+                    style: TextStyle(
+                      color: Color(0xFF991B1B),
+                      fontSize: 14,
+                      fontFamily: 'Nunito',
+                      fontWeight: FontWeight.w500,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _RetryButton(
+                    isRetrying: widget.isRetrying,
+                    onTap: widget.onRetry,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RetryButton extends StatefulWidget {
+  final bool isRetrying;
+  final VoidCallback onTap;
+
+  const _RetryButton({required this.isRetrying, required this.onTap});
+
+  @override
+  State<_RetryButton> createState() => _RetryButtonState();
+}
+
+class _RetryButtonState extends State<_RetryButton>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 80),
+      lowerBound: 0.97,
+      upperBound: 1.0,
+      value: 1.0,
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: widget.isRetrying ? null : (_) => _ctrl.reverse(),
+      onTapUp: widget.isRetrying
+          ? null
+          : (_) {
+              _ctrl.forward();
+              widget.onTap();
+            },
+      onTapCancel: widget.isRetrying ? null : () => _ctrl.forward(),
+      child: ScaleTransition(
+        scale: _ctrl,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          height: 48,
+          decoration: BoxDecoration(
+            color: widget.isRetrying ? const Color(0xFFF87171) : const Color(0xFFEF4444),
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: widget.isRetrying
+                ? []
+                : const [
+                    BoxShadow(
+                      color: Color(0x33EF4444),
+                      blurRadius: 8,
+                      offset: Offset(0, 4),
+                    ),
+                  ],
+          ),
+          child: Center(
+            child: widget.isRetrying
+                ? const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      ),
+                      SizedBox(width: 10),
+                      Text(
+                        'Retrying...',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontFamily: 'Nunito',
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  )
+                : const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.refresh_rounded, color: Colors.white, size: 20),
+                      SizedBox(width: 8),
+                      Text(
+                        'Retry Upload',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontFamily: 'Nunito',
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
 // EMPTY HINT
 // ─────────────────────────────────────────────
 class _EmptyImageHint extends StatelessWidget {
@@ -853,6 +1077,7 @@ class _UploadButton extends StatefulWidget {
   final VoidCallback onTap;
 
   const _UploadButton({
+    super.key,
     required this.uploading,
     required this.enabled,
     required this.count,
