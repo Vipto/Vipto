@@ -4,10 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'package:vipto_seller/core/theme/app_theme.dart';
 import 'package:vipto_seller/core/constants/app_constants.dart';
-import 'package:vipto_seller/features/home/domain/product_model.dart';
-import 'package:vipto_seller/features/home/presentation/widgets/metric_card.dart';
-import 'package:vipto_seller/features/home/presentation/widgets/product_tile.dart';
 import 'package:vipto_seller/features/upload/presentation/screens/upload_screens.dart';
+import 'package:vipto_seller/features/upload/presentation/screens/product_details_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final String phone;
@@ -148,40 +146,73 @@ class _HomeScreenState extends State<HomeScreen>
       body: RefreshIndicator(
         color: const Color(0xFF1E3A8A),
         onRefresh: _loadUser,
-        child: CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            // ─── TOP BAR ───
-           
-            // ─── HERO BANNER ───
-            SliverToBoxAdapter(
-              child: _HeroBanner(
-                storeName: _storeName,
-                category: _storeCategory,
-                greeting: _getGreeting(),
-                pendingRequests: _pendingRequests,
-              ),
-            ),
+        child: StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance
+              .collection('products')
+              .where('shopId', isEqualTo: widget.phone)
+              .snapshots(),
+          builder: (context, productSnap) {
+            final productCount = (productSnap.hasData
+                    ? productSnap.data!.docs.length
+                    : int.tryParse(_productCount) ?? 0)
+                .toString();
 
-            // ─── METRICS ───
-            SliverToBoxAdapter(
-              child: _MetricsRow(
-                productCount: _productCount,
-                requestCount: _requestCount,
-                reachCount: _reachCount,
-                pendingRequests: _pendingRequests,
-              ),
-            ),
+            return StreamBuilder<QuerySnapshot>(
+              stream: FirebaseFirestore.instance
+                  .collection('requests')
+                  .where('shopId', isEqualTo: widget.phone)
+                  .snapshots(),
+              builder: (context, requestSnap) {
+                final requestCount = (requestSnap.hasData
+                        ? requestSnap.data!.docs.length
+                        : int.tryParse(_requestCount) ?? 0)
+                    .toString();
 
-            // ─── RECENT UPLOADS ───
-            SliverToBoxAdapter(
-              child: _RecentUploads(shopId: widget.phone),
-            ),
+                final pendingRequests = requestSnap.hasData
+                    ? requestSnap.data!.docs
+                        .where((d) =>
+                            ((d.data() as Map<String, dynamic>?)?['status'] ??
+                                '') ==
+                            'pending')
+                        .length
+                    : _pendingRequests;
 
-            const SliverToBoxAdapter(
-              child: SizedBox(height: 100),
-            ),
-          ],
+                return CustomScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  slivers: [
+                    // ─── HERO BANNER ───
+                    SliverToBoxAdapter(
+                      child: _HeroBanner(
+                        storeName: _storeName,
+                        category: _storeCategory,
+                        greeting: _getGreeting(),
+                        pendingRequests: pendingRequests,
+                      ),
+                    ),
+
+                    // ─── METRICS ───
+                    SliverToBoxAdapter(
+                      child: _MetricsRow(
+                        productCount: productCount,
+                        requestCount: requestCount,
+                        reachCount: _reachCount,
+                        pendingRequests: pendingRequests,
+                      ),
+                    ),
+
+                    // ─── RECENT UPLOADS ───
+                    SliverToBoxAdapter(
+                      child: _RecentUploads(shopId: widget.phone),
+                    ),
+
+                    const SliverToBoxAdapter(
+                      child: SizedBox(height: 100),
+                    ),
+                  ],
+                );
+              },
+            );
+          },
         ),
       ),
     );
@@ -676,7 +707,11 @@ class _RecentUploads extends StatelessWidget {
                 itemBuilder: (context, i) {
                   final data =
                       docs[i].data() as Map<String, dynamic>;
-                  return _ProductGridTile(data: data);
+                  return _ProductGridTile(
+                    data: data,
+                    docId: docs[i].id,
+                    shopId: shopId,
+                  );
                 },
               ),
           ],
@@ -688,8 +723,14 @@ class _RecentUploads extends StatelessWidget {
 
 class _ProductGridTile extends StatefulWidget {
   final Map<String, dynamic> data;
+  final String docId;
+  final String shopId;
 
-  const _ProductGridTile({required this.data});
+  const _ProductGridTile({
+    required this.data,
+    required this.docId,
+    required this.shopId,
+  });
 
   @override
   State<_ProductGridTile> createState() => _ProductGridTileState();
@@ -719,11 +760,308 @@ class _ProductGridTileState extends State<_ProductGridTile>
     super.dispose();
   }
 
+  void _showDetails(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (context) {
+        final rawName = widget.data['name']?.toString() ?? '';
+        final price = widget.data['price']?.toString() ?? '';
+        final category = widget.data['category']?.toString() ?? '';
+        final imageUrl = widget.data['imageUrl']?.toString() ?? '';
+        final rawUrls = widget.data['imageUrls'];
+        List<String> imageUrls = [];
+        if (rawUrls is List) {
+          imageUrls = rawUrls
+              .map((e) => e.toString())
+              .where((e) => e.isNotEmpty)
+              .toList();
+        }
+        if (imageUrls.isEmpty && imageUrl.isNotEmpty) {
+          imageUrls = [imageUrl];
+        }
+        final hasDetails =
+            rawName.isNotEmpty || price.isNotEmpty || category.isNotEmpty;
+        final name = rawName.isEmpty ? 'Unnamed Product' : rawName;
+
+        return Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              _HomeScreenProductCarousel(
+                imageUrls: imageUrls,
+                fallbackUrl: imageUrl,
+              ),
+              const SizedBox(height: 18),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            fontFamily: 'Nunito',
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        if (category.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF1E3A8A).withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              category,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF1E3A8A),
+                                fontWeight: FontWeight.w600,
+                                fontFamily: 'DM Sans',
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (price.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '₹$price',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF065F46),
+                          fontFamily: 'DM Mono',
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 20),
+
+              // ─── ACTIONS ROW (EDIT & DELETE) ───
+              Row(
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ProductDetailsScreen(
+                              shopId: widget.shopId,
+                              imageUrl: imageUrl,
+                              imageUrls: imageUrls,
+                              docId: widget.docId,
+                              initialName: rawName,
+                              initialPrice: price,
+                              initialCategory: category,
+                              imageCount: imageUrls.isNotEmpty
+                                  ? imageUrls.length
+                                  : (int.tryParse(
+                                          widget.data['imageCount']
+                                                  ?.toString() ??
+                                              '1') ??
+                                      1),
+                            ),
+                          ),
+                        );
+                      },
+                      child: Container(
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1E3A8A),
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x331E3A8A),
+                              blurRadius: 10,
+                              offset: Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              hasDetails
+                                  ? Icons.edit_rounded
+                                  : Icons.add_circle_outline_rounded,
+                              color: Colors.white,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              hasDetails
+                                  ? 'Edit Details'
+                                  : 'Add Details',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                fontFamily: 'Nunito',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  GestureDetector(
+                    onTap: () async {
+                      final confirm = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          title: const Text(
+                            'Remove Product?',
+                            style: TextStyle(
+                              fontFamily: 'Nunito',
+                              fontWeight: FontWeight.w800,
+                              fontSize: 18,
+                            ),
+                          ),
+                          content: const Text(
+                            'Are you sure you want to remove this product from your store? This action cannot be undone.',
+                            style: TextStyle(
+                              fontFamily: 'DM Sans',
+                              fontSize: 14,
+                              color: Color(0xFF64748B),
+                            ),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, false),
+                              child: const Text(
+                                'Cancel',
+                                style: TextStyle(
+                                  fontFamily: 'DM Sans',
+                                  color: Color(0xFF64748B),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            ElevatedButton(
+                              onPressed: () => Navigator.pop(ctx, true),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFEF4444),
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              child: const Text(
+                                'Remove',
+                                style: TextStyle(
+                                  fontFamily: 'Nunito',
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+
+                      if (confirm == true) {
+                        try {
+                          await FirebaseFirestore.instance
+                              .collection('products')
+                              .doc(widget.docId)
+                              .delete();
+                          if (!context.mounted) return;
+                          Navigator.pop(context);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Product removed successfully'),
+                            ),
+                          );
+                        } catch (e) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Failed to remove: $e')),
+                          );
+                        }
+                      }
+                    },
+                    child: Container(
+                      height: 48,
+                      width: 48,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEE2E2),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(0xFFEF4444).withOpacity(0.3),
+                        ),
+                      ),
+                      child: const Center(
+                        child: Icon(
+                          Icons.delete_outline_rounded,
+                          color: Color(0xFFEF4444),
+                          size: 22,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final name = widget.data['name']?.toString() ?? '';
+    final price = widget.data['price']?.toString() ?? '';
+
     return GestureDetector(
       onTapDown: (_) => _tapController.reverse(),
-      onTapUp: (_) => _tapController.forward(),
+      onTapUp: (_) {
+        _tapController.forward();
+        _showDetails(context);
+      },
       onTapCancel: () => _tapController.forward(),
       child: ScaleTransition(
         scale: _scaleAnim,
@@ -779,7 +1117,65 @@ class _ProductGridTileState extends State<_ProductGridTile>
                       ),
                     ),
                     padding: const EdgeInsets.fromLTRB(6, 12, 6, 6),
-                    
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (name.isNotEmpty)
+                          Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontFamily: 'Nunito',
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        if (price.isNotEmpty)
+                          Text(
+                            '₹$price',
+                            style: const TextStyle(
+                              color: Color(0xFF86EFAC),
+                              fontSize: 10,
+                              fontFamily: 'DM Mono',
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        if (name.isEmpty && price.isEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withOpacity(0.6),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.edit_outlined,
+                                  color: Colors.white70,
+                                  size: 9,
+                                ),
+                                SizedBox(width: 3),
+                                Text(
+                                  'Add details',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 9,
+                                    fontFamily: 'DM Sans',
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -1022,6 +1418,132 @@ class _UploadFABState extends State<_UploadFAB>
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
+// HOME SCREEN PRODUCT MODAL CAROUSEL
+// ─────────────────────────────────────────────
+class _HomeScreenProductCarousel extends StatefulWidget {
+  final List<String> imageUrls;
+  final String fallbackUrl;
+
+  const _HomeScreenProductCarousel({
+    required this.imageUrls,
+    required this.fallbackUrl,
+  });
+
+  @override
+  State<_HomeScreenProductCarousel> createState() =>
+      _HomeScreenProductCarouselState();
+}
+
+class _HomeScreenProductCarouselState
+    extends State<_HomeScreenProductCarousel> {
+  late final PageController _pageController;
+  int _currentIndex = 0;
+
+  List<String> get _images {
+    if (widget.imageUrls.isNotEmpty) return widget.imageUrls;
+    if (widget.fallbackUrl.isNotEmpty) return [widget.fallbackUrl];
+    return [];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController();
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final images = _images;
+    if (images.isEmpty) return const SizedBox.shrink();
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        height: 220,
+        width: double.infinity,
+        color: const Color(0xFF0F172A),
+        child: Stack(
+          children: [
+            PageView.builder(
+              controller: _pageController,
+              itemCount: images.length,
+              onPageChanged: (index) => setState(() => _currentIndex = index),
+              itemBuilder: (context, index) {
+                return Image.network(
+                  images[index],
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) => const Center(
+                    child: Icon(
+                      Icons.image_not_supported_rounded,
+                      color: Colors.white54,
+                      size: 36,
+                    ),
+                  ),
+                );
+              },
+            ),
+            if (images.length > 1) ...[
+              // Counter Badge
+              Positioned(
+                top: 12,
+                right: 12,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '${_currentIndex + 1}/${images.length}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: 'DM Mono',
+                    ),
+                  ),
+                ),
+              ),
+              // Dots Indicator
+              Positioned(
+                bottom: 10,
+                left: 0,
+                right: 0,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(
+                    images.length,
+                    (i) => AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                      width: _currentIndex == i ? 14 : 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: _currentIndex == i
+                            ? Colors.white
+                            : Colors.white.withValues(alpha: 0.4),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
