@@ -3,6 +3,7 @@ class ProductModel {
   final String name;
   final String category;
   final String imageUrl;
+  final List<String> imageUrls;
   final String price;
   final int imageCount;
 
@@ -11,6 +12,7 @@ class ProductModel {
     required this.name,
     required this.category,
     required this.imageUrl,
+    this.imageUrls = const [],
     required this.price,
     required this.imageCount,
   });
@@ -19,16 +21,32 @@ class ProductModel {
     Map<String, dynamic> map,
     String docId,
   ) {
+    final rawList = map['imageUrls'];
+    List<String> urls = [];
+    if (rawList is List) {
+      urls = rawList
+          .map((e) => e.toString())
+          .where((e) => e.isNotEmpty)
+          .toList();
+    }
+    final fallbackUrl = map['imageUrl']?.toString() ?? '';
+    if (urls.isEmpty && fallbackUrl.isNotEmpty) {
+      urls = [fallbackUrl];
+    }
+    final primaryUrl = urls.isNotEmpty ? urls.first : fallbackUrl;
+    final count = int.tryParse(
+          map['imageCount']?.toString() ?? '',
+        ) ??
+        (urls.isNotEmpty ? urls.length : 1);
+
     return ProductModel(
       id: docId,
-      name: map['name'] ?? '',
-      category: map['category'] ?? '',
-      imageUrl: map['imageUrl'] ?? '',
-      price: map['price'] ?? '',
-      imageCount: int.tryParse(
-            map['imageCount']?.toString() ?? '1',
-          ) ??
-          1,
+      name: map['name']?.toString() ?? '',
+      category: map['category']?.toString() ?? '',
+      imageUrl: primaryUrl,
+      imageUrls: urls,
+      price: map['price']?.toString() ?? '',
+      imageCount: count,
     );
   }
 
@@ -37,6 +55,7 @@ class ProductModel {
       'name': name,
       'category': category,
       'imageUrl': imageUrl,
+      'imageUrls': imageUrls,
       'price': price,
       'imageCount': imageCount.toString(),
     };
