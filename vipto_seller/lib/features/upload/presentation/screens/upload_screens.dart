@@ -98,7 +98,9 @@ class _UploadProductScreenState extends State<UploadProductScreen>
       final uploadFutures = _images.map(
         (img) => CloudinaryService.uploadImage(File(img.path)),
       );
-      final imageUrls = await Future.wait(uploadFutures);
+      final imageUrls = await Future.wait(uploadFutures).timeout(
+        const Duration(seconds: 12),
+      );
 
       await FirebaseFirestore.instance.collection('products').add({
         "shopId": shopId,
@@ -151,7 +153,9 @@ class _UploadProductScreenState extends State<UploadProductScreen>
       final uploadFutures = _images.map(
         (img) => CloudinaryService.uploadImage(File(img.path)),
       );
-      final imageUrls = await Future.wait(uploadFutures);
+      final imageUrls = await Future.wait(uploadFutures).timeout(
+        const Duration(seconds: 12),
+      );
 
       if (!mounted) return;
 

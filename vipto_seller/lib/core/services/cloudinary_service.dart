@@ -20,8 +20,12 @@ class CloudinaryService {
       await http.MultipartFile.fromPath("file", file.path),
     );
 
-    final response = await request.send();
-    final resBody = await response.stream.bytesToString();
+    final response = await request.send().timeout(
+      const Duration(seconds: 10),
+    );
+    final resBody = await response.stream.bytesToString().timeout(
+      const Duration(seconds: 10),
+    );
 
     final data = json.decode(resBody);
 
