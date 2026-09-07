@@ -640,43 +640,46 @@
 
     <!-- ============================================== -->
     <!-- 5-SLOT BOTTOM NAVIGATION DOCK -->
-    <!-- ============================================== -->
-    <div class="absolute bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-100 px-3 pt-2.5 pb-5 flex items-center justify-between shadow-dock z-40">
+    <!-- Bottom navigation dock -->
+    <div class="h-[64px] bg-white border-t border-slate-100 flex items-center justify-around px-2 z-40">
       
-      <!-- Home -->
-      <button onclick="switchTab('home')" id="nav-home" class="nav-btn flex-1 flex flex-col items-center space-y-1 text-[#2A4FD6] btn-press">
-        <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+      <!-- Home tab -->
+      <div onclick="switchTab('home')" id="nav-home" class="nav-btn flex flex-col items-center space-y-0.5 text-[#2A4FD6] flex-1 cursor-pointer btn-press">
+        <svg class="w-5 h-5 fill-current" viewBox="0 0 20 20"><path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z"/></svg>
         <span class="text-[10px] font-bold">Home</span>
-      </button>
-
-      <!-- Inquiries -->
-      <button onclick="switchTab('inquiries')" id="nav-inquiries" class="nav-btn flex-1 flex flex-col items-center space-y-1 text-[#6B7290] hover:text-[#0B1B4A] relative btn-press">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
-        <span class="text-[10px] font-semibold">Inquiries</span>
-        <span class="absolute top-0 right-4 w-2 h-2 rounded-full bg-[#FFB020]"></span>
-      </button>
-
-      <!-- Center Elevated Camera Button -->
-      <div class="flex-1 flex justify-center -mt-6">
-        <button onclick="openCameraModal()" class="w-13 h-13 rounded-full bg-[#2A4FD6] border-[4px] border-white flex items-center justify-center text-white shadow-[0_8px_20px_rgba(42,79,214,0.45)] btn-press">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-        </button>
       </div>
 
-      <!-- Products -->
-      <button onclick="switchTab('products')" id="nav-products" class="nav-btn flex-1 flex flex-col items-center space-y-1 text-[#6B7290] hover:text-[#0B1B4A] btn-press">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-        <span class="text-[10px] font-semibold">Products</span>
-      </button>
+      <!-- Inquiries tab -->
+      <div onclick="switchTab('inquiries')" id="nav-inquiries" class="nav-btn flex flex-col items-center space-y-0.5 text-[#6B7290] flex-1 relative cursor-pointer btn-press">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+        <span class="text-[10px] font-medium">Inquiries</span>
+        <span class="absolute top-0 right-4 w-2 h-2 rounded-full bg-[#FFB020]"></span>
+      </div>
 
-      <!-- Store Profile -->
-      <button onclick="switchTab('store')" id="nav-store" class="nav-btn flex-1 flex flex-col items-center space-y-1 text-[#6B7290] hover:text-[#0B1B4A] btn-press">
+      <!-- Center camera button (Exact canonical spec) -->
+      <div class="flex flex-col items-center flex-1 -mt-5 relative z-40">
+        <button onclick="openCameraModal()" class="w-[50px] h-[50px] rounded-full bg-[#2A4FD6] hover:bg-blue-700 text-white shadow-[0_8px_20px_rgba(42,79,214,0.40)] border-[4px] border-white flex items-center justify-center btn-press cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+        <span class="text-[9.5px] font-bold text-[#2A4FD6] mt-0.5 tracking-tight">Camera</span>
+      </div>
+
+      <!-- Products tab -->
+      <div onclick="switchTab('products')" id="nav-products" class="nav-btn flex flex-col items-center space-y-0.5 text-[#6B7290] flex-1 cursor-pointer btn-press">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+        <span class="text-[10px] font-medium">Products</span>
+      </div>
+
+      <!-- Store tab -->
+      <div onclick="switchTab('store')" id="nav-store" class="nav-btn flex flex-col items-center space-y-0.5 text-[#6B7290] flex-1 cursor-pointer btn-press">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-        <span class="text-[10px] font-semibold">Store</span>
-      </button>
+        <span class="text-[10px] font-medium">Store</span>
+      </div>
 
     </div>
-
   </div>
 
   <script>
