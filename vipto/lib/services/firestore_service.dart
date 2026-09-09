@@ -7,7 +7,6 @@ import '../models/request_model.dart';
 import '../models/product_with_shop.dart';
 import 'location_service.dart';
 
-
 class FirestoreService {
   FirestoreService._();
   static final FirestoreService instance = FirestoreService._();
@@ -51,7 +50,10 @@ class FirestoreService {
   }
 
   Future<UserModel?> getUser(String userId) async {
-    final doc = await _db.collection(AppConstants.usersCollection).doc(userId).get();
+    final doc = await _db
+        .collection(AppConstants.usersCollection)
+        .doc(userId)
+        .get();
     if (!doc.exists) return null;
     return UserModel.fromMap(doc.data()!, doc.id);
   }
@@ -67,6 +69,8 @@ class FirestoreService {
           .collection(AppConstants.productsCollection)
           .get();
       final List<ProductWithShop> results = [];
+      // Cache missing shops too, so each store is read at most once per query.
+      final Map<String, ShopModel?> shopsById = {};
 
       for (final doc in productsSnap.docs) {
         final product = ProductModel.fromMap(doc.data(), doc.id);
@@ -74,13 +78,8 @@ class FirestoreService {
         // Skip incomplete products or products whose shop no longer exists.
         if (product.name.isEmpty || product.shopId.isEmpty) continue;
 
-        final shopDoc = await _db
-            .collection(AppConstants.shopsCollection)
-            .doc(product.shopId)
-            .get();
-        if (!shopDoc.exists || shopDoc.data() == null) continue;
-
-        final shop = ShopModel.fromMap(shopDoc.data()!, shopDoc.id);
+        final shop = await _getShopForNearbyQuery(product.shopId, shopsById);
+        if (shop == null) continue;
         final shopLat = double.tryParse(shop.lat);
         final shopLng = double.tryParse(shop.lng);
 
@@ -103,11 +102,7 @@ class FirestoreService {
         if (distanceKm > radiusKm) continue;
 
         results.add(
-          ProductWithShop(
-            product: product,
-            shop: shop,
-            distanceKm: distanceKm,
-          ),
+          ProductWithShop(product: product, shop: shop, distanceKm: distanceKm),
         );
       }
 
@@ -117,6 +112,32 @@ class FirestoreService {
       print('FIRESTORE ERROR: $e');
       return [];
     }
+  }
+
+  /// Falls back to the legacy seller profile until all sellers have completed
+  /// setup again and received a corresponding `shops/{phone}` document.
+  Future<ShopModel?> _getShopForNearbyQuery(
+    String shopId,
+    Map<String, ShopModel?> shopsById,
+  ) async {
+    if (shopsById.containsKey(shopId)) return shopsById[shopId];
+
+    final shopDoc = await _db
+        .collection(AppConstants.shopsCollection)
+        .doc(shopId)
+        .get();
+    if (shopDoc.exists && shopDoc.data() != null) {
+      return shopsById[shopId] = ShopModel.fromMap(shopDoc.data()!, shopDoc.id);
+    }
+
+    final legacyUserDoc = await _db
+        .collection(AppConstants.usersCollection)
+        .doc(shopId)
+        .get();
+    return shopsById[shopId] =
+        legacyUserDoc.exists && legacyUserDoc.data() != null
+        ? ShopModel.fromMap(legacyUserDoc.data()!, legacyUserDoc.id)
+        : null;
   }
 
   // ─── Requests ────────────────────────────────────────────────────────────────
@@ -143,8 +164,6 @@ class FirestoreService {
       'productName': productName,
       'shopName': shopName,
       'imageUrl': imageUrl,
-
-
     });
   }
 
@@ -152,7 +171,6 @@ class FirestoreService {
     final snap = await _db
         .collection(AppConstants.requestsCollection)
         .where('userId', isEqualTo: userId)
-        
         .get();
 
     return snap.docs.map((d) => RequestModel.fromMap(d.data(), d.id)).toList();
@@ -162,9 +180,11 @@ class FirestoreService {
     return _db
         .collection(AppConstants.requestsCollection)
         .where('userId', isEqualTo: userId)
-        
         .snapshots()
-        .map((snap) =>
-            snap.docs.map((d) => RequestModel.fromMap(d.data(), d.id)).toList());
+        .map(
+          (snap) => snap.docs
+              .map((d) => RequestModel.fromMap(d.data(), d.id))
+              .toList(),
+        );
   }
 }

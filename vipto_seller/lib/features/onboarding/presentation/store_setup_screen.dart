@@ -13,14 +13,11 @@ class StoreSetupScreen extends StatefulWidget {
   const StoreSetupScreen({super.key});
 
   @override
-  State<StoreSetupScreen> createState() =>
-      _StoreSetupScreenState();
+  State<StoreSetupScreen> createState() => _StoreSetupScreenState();
 }
 
-class _StoreSetupScreenState
-    extends State<StoreSetupScreen> {
-  final TextEditingController _nameController =
-      TextEditingController();
+class _StoreSetupScreenState extends State<StoreSetupScreen> {
+  final TextEditingController _nameController = TextEditingController();
 
   String? _selectedCategory;
 
@@ -50,14 +47,9 @@ class _StoreSetupScreenState
     setState(() => _isLoading = true);
 
     try {
-      final phone =
-          ModalRoute.of(context)!.settings.arguments
-              as String;
+      final phone = ModalRoute.of(context)!.settings.arguments as String;
 
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(phone)
-          .update({
+      await FirebaseFirestore.instance.collection('users').doc(phone).update({
         'name': _nameController.text.trim(),
         'category': _selectedCategory ?? '',
       });
@@ -65,20 +57,12 @@ class _StoreSetupScreenState
       setState(() => _isLoading = false);
 
       if (mounted) {
-        Navigator.pushNamed(
-          context,
-          AppRoutes.storeLocation,
-          arguments: phone,
-        );
+        Navigator.pushNamed(context, AppRoutes.storeLocation, arguments: phone);
       }
     } catch (e) {
       setState(() => _isLoading = false);
 
-      ViptoSnackbar.show(
-        context,
-        message: 'Error: $e',
-        isError: true,
-      );
+      ViptoSnackbar.show(context, message: 'Error: $e', isError: true);
     }
   }
 
@@ -95,12 +79,10 @@ class _StoreSetupScreenState
 
       body: SafeArea(
         child: SingleChildScrollView(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 24),
+          padding: const EdgeInsets.symmetric(horizontal: 24),
 
           child: Column(
-            crossAxisAlignment:
-                CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.start,
 
             children: [
               const SizedBox(height: 32),
@@ -110,8 +92,7 @@ class _StoreSetupScreenState
                 height: 54,
                 decoration: BoxDecoration(
                   color: AppColors.vLight,
-                  borderRadius:
-                      BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(16),
                 ),
                 child: const Icon(
                   Icons.store_rounded,
@@ -134,10 +115,7 @@ class _StoreSetupScreenState
 
               const SizedBox(height: 8),
 
-              _textField(
-                _nameController,
-                'e.g. Raj Electronics',
-              ),
+              _textField(_nameController, 'e.g. Raj Electronics'),
 
               const SizedBox(height: 20),
 
@@ -149,33 +127,26 @@ class _StoreSetupScreenState
                 spacing: 8,
                 runSpacing: 8,
                 children: _categories.map((cat) {
-                  final isSelected =
-                      _selectedCategory == cat;
+                  final isSelected = _selectedCategory == cat;
 
                   return GestureDetector(
                     onTap: () {
                       setState(() {
-                        _selectedCategory =
-                            isSelected ? null : cat;
+                        _selectedCategory = isSelected ? null : cat;
                       });
                     },
                     child: AnimatedContainer(
-                      duration:
-                          const Duration(milliseconds: 200),
+                      duration: const Duration(milliseconds: 200),
 
-                      padding:
-                          const EdgeInsets.symmetric(
+                      padding: const EdgeInsets.symmetric(
                         horizontal: 14,
                         vertical: 8,
                       ),
 
                       decoration: BoxDecoration(
-                        color: isSelected
-                            ? AppColors.vBlue
-                            : AppColors.white,
+                        color: isSelected ? AppColors.vBlue : AppColors.white,
 
-                        borderRadius:
-                            BorderRadius.circular(100),
+                        borderRadius: BorderRadius.circular(100),
 
                         border: Border.all(
                           color: isSelected
@@ -190,12 +161,9 @@ class _StoreSetupScreenState
                         cat,
                         style: TextStyle(
                           fontSize: 12,
-                          fontWeight:
-                              FontWeight.w500,
+                          fontWeight: FontWeight.w500,
 
-                          color: isSelected
-                              ? AppColors.white
-                              : AppColors.vSub,
+                          color: isSelected ? AppColors.white : AppColors.vSub,
                         ),
                       ),
                     ),
@@ -238,41 +206,28 @@ class _StoreSetupScreenState
     );
   }
 
-  Widget _textField(
-    TextEditingController controller,
-    String hint,
-  ) {
+  Widget _textField(TextEditingController controller, String hint) {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.vGray,
         borderRadius: BorderRadius.circular(12),
 
-        border: Border.all(
-          color: AppColors.vBorderLight,
-          width: 0.5,
-        ),
+        border: Border.all(color: AppColors.vBorderLight, width: 0.5),
       ),
 
       child: TextField(
         controller: controller,
 
-        style: const TextStyle(
-          fontSize: 14,
-          color: AppColors.vText,
-        ),
+        style: const TextStyle(fontSize: 14, color: AppColors.vText),
 
         decoration: InputDecoration(
           border: InputBorder.none,
 
           hintText: hint,
 
-          hintStyle: const TextStyle(
-            color: AppColors.vSub,
-            fontSize: 14,
-          ),
+          hintStyle: const TextStyle(color: AppColors.vSub, fontSize: 14),
 
-          contentPadding:
-              const EdgeInsets.symmetric(
+          contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
             vertical: 14,
           ),
@@ -281,21 +236,19 @@ class _StoreSetupScreenState
     );
   }
 }
+
 class StoreLocationScreen extends StatefulWidget {
   const StoreLocationScreen({super.key});
 
   @override
-  State<StoreLocationScreen> createState() =>
-      _StoreLocationScreenState();
+  State<StoreLocationScreen> createState() => _StoreLocationScreenState();
 }
 
-class _StoreLocationScreenState
-    extends State<StoreLocationScreen> {
+class _StoreLocationScreenState extends State<StoreLocationScreen> {
   bool _isLoading = false;
   bool _isFetching = false;
 
-  final TextEditingController _addressController =
-      TextEditingController();
+  final TextEditingController _addressController = TextEditingController();
 
   double? _lat;
   double? _lng;
@@ -310,15 +263,12 @@ class _StoreLocationScreenState
     setState(() => _isFetching = true);
 
     try {
-      bool serviceEnabled =
-          await Geolocator
-              .isLocationServiceEnabled();
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
 
       if (!serviceEnabled) {
         ViptoSnackbar.show(
           context,
-          message:
-              'Please enable location service',
+          message: 'Please enable location service',
           isError: true,
         );
 
@@ -326,21 +276,16 @@ class _StoreLocationScreenState
         return;
       }
 
-      LocationPermission permission =
-          await Geolocator.checkPermission();
+      LocationPermission permission = await Geolocator.checkPermission();
 
-      if (permission ==
-          LocationPermission.denied) {
-        permission =
-            await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
       }
 
-      if (permission ==
-          LocationPermission.deniedForever) {
+      if (permission == LocationPermission.deniedForever) {
         ViptoSnackbar.show(
           context,
-          message:
-              'Location permission denied',
+          message: 'Location permission denied',
           isError: true,
         );
 
@@ -348,20 +293,14 @@ class _StoreLocationScreenState
         return;
       }
 
-      Position position =
-          await Geolocator.getCurrentPosition(
-        desiredAccuracy:
-            LocationAccuracy.high,
+      Position position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
       );
 
       _lat = position.latitude;
       _lng = position.longitude;
 
-      List<Placemark> placemarks =
-          await placemarkFromCoordinates(
-        _lat!,
-        _lng!,
-      );
+      List<Placemark> placemarks = await placemarkFromCoordinates(_lat!, _lng!);
 
       Placemark place = placemarks.first;
 
@@ -372,11 +311,7 @@ class _StoreLocationScreenState
         _addressController.text = address;
       });
     } catch (e) {
-      ViptoSnackbar.show(
-        context,
-        message: 'Location Error: $e',
-        isError: true,
-      );
+      ViptoSnackbar.show(context, message: 'Location Error: $e', isError: true);
     }
 
     setState(() => _isFetching = false);
@@ -395,23 +330,30 @@ class _StoreLocationScreenState
     setState(() => _isLoading = true);
 
     try {
-      final phone =
-          ModalRoute.of(context)!
-              .settings
-              .arguments as String;
+      final phone = ModalRoute.of(context)!.settings.arguments as String;
 
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(phone)
-          .update({
-        'address':
-            _addressController.text.trim(),
+      final firestore = FirebaseFirestore.instance;
+      final userRef = firestore.collection('users').doc(phone);
+      final shopRef = firestore.collection('shops').doc(phone);
+      final userDoc = await userRef.get();
+      final userData = userDoc.data() ?? <String, dynamic>{};
+      final address = _addressController.text.trim();
+      final location = {'lat': _lat.toString(), 'lng': _lng.toString()};
 
-        'location': {
-          'lat': _lat.toString(),
-          'lng': _lng.toString(),
-        },
-      });
+      // Keep the existing seller profile, but publish the buyer-facing shop
+      // document using the same id as products' `shopId`.
+      final batch = firestore.batch();
+      batch.update(userRef, {'address': address, 'location': location});
+      batch.set(shopRef, {
+        'shopName': userData['name']?.toString() ?? '',
+        'address': address,
+        'category': userData['category']?.toString() ?? '',
+        'phone': userData['phone']?.toString() ?? phone,
+        'ownerId': phone,
+        'location': location,
+        'createdAt': userData['createdAt'] ?? FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      await batch.commit();
 
       setState(() => _isLoading = false);
 
@@ -420,13 +362,12 @@ class _StoreLocationScreenState
           context,
           AppRoutes.main,
           (route) => false,
-           arguments: phone,
+          arguments: phone,
         );
 
         ViptoSnackbar.show(
           context,
-          message:
-              'Store setup completed',
+          message: 'Store setup completed',
           isSuccess: true,
         );
       }
@@ -435,8 +376,7 @@ class _StoreLocationScreenState
 
       ViptoSnackbar.show(
         context,
-        message:
-            'Error saving location',
+        message: 'Error saving location',
         isError: true,
       );
     }
@@ -455,24 +395,17 @@ class _StoreLocationScreenState
 
       body: SafeArea(
         child: SingleChildScrollView(
-          physics:
-              const BouncingScrollPhysics(),
+          physics: const BouncingScrollPhysics(),
 
-          padding:
-              const EdgeInsets.symmetric(
-            horizontal: 24,
-            vertical: 24,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
 
           child: Column(
-            crossAxisAlignment:
-                CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.start,
 
             children: [
               /// BACK BUTTON
               GestureDetector(
-                onTap: () =>
-                    Navigator.pop(context),
+                onTap: () => Navigator.pop(context),
 
                 child: Container(
                   width: 42,
@@ -480,10 +413,7 @@ class _StoreLocationScreenState
 
                   decoration: BoxDecoration(
                     color: AppColors.vGray,
-                    borderRadius:
-                        BorderRadius.circular(
-                      12,
-                    ),
+                    borderRadius: BorderRadius.circular(12),
                   ),
 
                   child: const Icon(
@@ -503,10 +433,7 @@ class _StoreLocationScreenState
 
                 decoration: BoxDecoration(
                   color: AppColors.vLight,
-                  borderRadius:
-                      BorderRadius.circular(
-                    18,
-                  ),
+                  borderRadius: BorderRadius.circular(18),
                 ),
 
                 child: const Icon(
@@ -532,24 +459,15 @@ class _StoreLocationScreenState
                 width: double.infinity,
 
                 child: OutlinedButton.icon(
-                  onPressed:
-                      _isFetching
-                          ? null
-                          : _fetchLocation,
+                  onPressed: _isFetching ? null : _fetchLocation,
 
                   icon: _isFetching
                       ? const SizedBox(
                           width: 16,
                           height: 16,
-                          child:
-                              CircularProgressIndicator(
-                            strokeWidth: 2,
-                          ),
+                          child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(
-                          Icons.gps_fixed_rounded,
-                          size: 18,
-                        ),
+                      : const Icon(Icons.gps_fixed_rounded, size: 18),
 
                   label: Text(
                     _isFetching
@@ -558,32 +476,19 @@ class _StoreLocationScreenState
                   ),
 
                   style: OutlinedButton.styleFrom(
-                    foregroundColor:
-                        AppColors.vBlue,
+                    foregroundColor: AppColors.vBlue,
 
-                    side: const BorderSide(
-                      color: AppColors.vBlue,
-                      width: 1,
+                    side: const BorderSide(color: AppColors.vBlue, width: 1),
+
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
 
-                    padding:
-                        const EdgeInsets.symmetric(
-                      vertical: 15,
-                    ),
-
-                    shape:
-                        RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.circular(
-                        14,
-                      ),
-                    ),
-
-                    textStyle:
-                        const TextStyle(
+                    textStyle: const TextStyle(
                       fontSize: 14,
-                      fontWeight:
-                          FontWeight.w600,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -609,52 +514,37 @@ class _StoreLocationScreenState
                 decoration: BoxDecoration(
                   color: AppColors.vGray,
 
-                  borderRadius:
-                      BorderRadius.circular(
-                    16,
-                  ),
+                  borderRadius: BorderRadius.circular(16),
 
-                  border: Border.all(
-                    color:
-                        AppColors.vBorderLight,
-                    width: 0.5,
-                  ),
+                  border: Border.all(color: AppColors.vBorderLight, width: 0.5),
                 ),
 
                 child: Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
 
                   children: [
                     TextField(
-                      controller:
-                          _addressController,
+                      controller: _addressController,
 
                       maxLines: 3,
 
                       style: const TextStyle(
                         fontSize: 14,
-                        color:
-                            AppColors.vText,
+                        color: AppColors.vText,
                         height: 1.5,
                       ),
 
-                      decoration:
-                          const InputDecoration(
+                      decoration: const InputDecoration(
                         border: InputBorder.none,
 
-                        hintText:
-                            'Fetching address...',
+                        hintText: 'Fetching address...',
 
-                        hintStyle:
-                            TextStyle(
-                          color:
-                              AppColors.vSub,
+                        hintStyle: TextStyle(
+                          color: AppColors.vSub,
                           fontSize: 14,
                         ),
 
-                        contentPadding:
-                            EdgeInsets.symmetric(
+                        contentPadding: EdgeInsets.symmetric(
                           horizontal: 16,
                           vertical: 16,
                         ),
@@ -662,8 +552,7 @@ class _StoreLocationScreenState
                     ),
 
                     Padding(
-                      padding:
-                          const EdgeInsets.only(
+                      padding: const EdgeInsets.only(
                         left: 16,
                         right: 16,
                         bottom: 14,
@@ -674,8 +563,7 @@ class _StoreLocationScreenState
                           Icon(
                             Icons.edit_rounded,
                             size: 12,
-                            color:
-                                AppColors.vSub,
+                            color: AppColors.vSub,
                           ),
 
                           SizedBox(width: 4),
@@ -684,13 +572,9 @@ class _StoreLocationScreenState
                             'You can edit this',
                             style: TextStyle(
                               fontSize: 11,
-                              fontWeight:
-                                  FontWeight.w500,
-                              color:
-                                  AppColors.vSub,
-                              fontStyle:
-                                  FontStyle
-                                      .italic,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.vSub,
+                              fontStyle: FontStyle.italic,
                             ),
                           ),
                         ],
@@ -707,10 +591,8 @@ class _StoreLocationScreenState
                 width: double.infinity,
 
                 child: ViptoButton(
-                  label:
-                      'Use This Location',
-                  icon:
-                      Icons.check_circle_rounded,
+                  label: 'Use This Location',
+                  icon: Icons.check_circle_rounded,
                   onTap: _saveLocation,
                   isLoading: _isLoading,
                   height: 52,
