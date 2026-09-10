@@ -7,6 +7,10 @@ class ProductModel {
   final String price;
   final int imageCount;
   final String description;
+  final int quantity;
+  final bool inStock;
+  final String stockStatus; // 'in_stock', 'low', 'sold_out'
+  final DateTime? createdAt;
 
   const ProductModel({
     required this.id,
@@ -17,7 +21,16 @@ class ProductModel {
     required this.price,
     required this.imageCount,
     this.description = '',
+    this.quantity = 1,
+    this.inStock = true,
+    this.stockStatus = 'in_stock',
+    this.createdAt,
   });
+
+  double get numericPrice {
+    final clean = price.replaceAll(RegExp(r'[^0-9.]'), '');
+    return double.tryParse(clean) ?? 0.0;
+  }
 
   factory ProductModel.fromMap(
     Map<String, dynamic> map,
@@ -41,6 +54,33 @@ class ProductModel {
         ) ??
         (urls.isNotEmpty ? urls.length : 1);
 
+    final rawQty = map['quantity'] ?? map['qty'];
+    final int qty = rawQty is int
+        ? rawQty
+        : (int.tryParse(rawQty?.toString() ?? '') ?? 1);
+    final inStockVal = map['inStock'];
+    final bool isStock = inStockVal is bool ? inStockVal : (qty > 0);
+    final String status = map['stockStatus']?.toString() ??
+        (!isStock || qty == 0
+            ? 'sold_out'
+            : (qty <= 3 ? 'low' : 'in_stock'));
+
+    DateTime? created;
+    final rawCreated = map['createdAt'] ?? map['timestamp'];
+    if (rawCreated != null) {
+      if (rawCreated is DateTime) {
+        created = rawCreated;
+      } else {
+        try {
+          created = (rawCreated as dynamic).toDate();
+        } catch (_) {
+          if (rawCreated is String) {
+            created = DateTime.tryParse(rawCreated);
+          }
+        }
+      }
+    }
+
     return ProductModel(
       id: docId,
       name: map['name']?.toString() ?? '',
@@ -50,6 +90,10 @@ class ProductModel {
       price: map['price']?.toString() ?? '',
       imageCount: count,
       description: map['description']?.toString() ?? '',
+      quantity: qty,
+      inStock: isStock,
+      stockStatus: status,
+      createdAt: created,
     );
   }
 
@@ -62,6 +106,10 @@ class ProductModel {
       'price': price,
       'imageCount': imageCount.toString(),
       'description': description,
+      'quantity': quantity,
+      'inStock': inStock,
+      'stockStatus': stockStatus,
+      if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
     };
   }
 
