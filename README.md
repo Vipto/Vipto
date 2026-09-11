@@ -510,6 +510,9 @@ before making any contributions.
 
 ---
 
+**Ownership of Contributions.** Any source code, software, technical solution, design, documentation, feature, product idea, or other work created, developed, modified, or contributed by any intern, contributor, volunteer, or other individual specifically for or in connection with Vipto shall be the exclusive property of Vipto. The individual making the contribution shall not acquire any ownership, copyright, intellectual property, or other proprietary rights in such contribution solely by creating or contributing it. All such rights shall belong exclusively to Vipto, subject to any rights in pre-existing intellectual property that was independently created before the individual's engagement with Vipto.
+
+
 # Owner
 
 **Ayush Vaidya**
