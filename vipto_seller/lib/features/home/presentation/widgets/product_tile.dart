@@ -137,6 +137,7 @@ class ProductTile extends StatelessWidget {
                               initialCategory: category,
                               initialDescription: product.description,
                               imageCount: product.imageCount,
+                              initialQuantity: product.quantity,
                             ),
                           ),
                         );

@@ -15,6 +15,7 @@ class ProductDetailsScreen extends StatefulWidget {
   final String? initialPrice;
   final String? initialCategory;
   final String? initialDescription;
+  final int? initialQuantity;
 
   const ProductDetailsScreen({
     super.key,
@@ -27,6 +28,7 @@ class ProductDetailsScreen extends StatefulWidget {
     this.initialPrice,
     this.initialCategory,
     this.initialDescription,
+    this.initialQuantity,
   });
 
   @override
@@ -38,6 +40,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
   late final List<String> _imageUrls;
   late final TextEditingController _nameController;
   late final TextEditingController _priceController;
+  late final TextEditingController _quantityController;
   late final TextEditingController _categoryController;
   late final TextEditingController _descriptionController;
 
@@ -71,6 +74,10 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
         : (widget.imageUrl.isNotEmpty ? [widget.imageUrl] : []);
     _nameController = TextEditingController(text: widget.initialName ?? '');
     _priceController = TextEditingController(text: widget.initialPrice ?? '');
+    final initialQty = widget.initialQuantity ?? 1;
+    _quantityController = TextEditingController(
+      text: initialQty > 0 ? initialQty.toString() : '1',
+    );
     _categoryController =
         TextEditingController(text: widget.initialCategory ?? '');
     _descriptionController =
@@ -94,6 +101,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
   void dispose() {
     _nameController.dispose();
     _priceController.dispose();
+    _quantityController.dispose();
     _categoryController.dispose();
     _descriptionController.dispose();
     _buttonCtrl.dispose();
@@ -132,6 +140,12 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
       }
     }
 
+    // Quantity defaults to 1 if user enters nothing or invalid number
+    final rawQty = int.tryParse(_quantityController.text.trim());
+    final int quantity = (rawQty != null && rawQty > 0) ? rawQty : 1;
+    final bool inStock = quantity > 0;
+    final String stockStatus = quantity <= 3 ? 'low' : 'in_stock';
+
     setState(() => _isSaving = true);
 
     try {
@@ -144,6 +158,10 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
           "category": category,
           "price": price,
           "description": description,
+          "quantity": quantity,
+          "qty": quantity,
+          "inStock": inStock,
+          "stockStatus": stockStatus,
           if (_imageUrls.isNotEmpty) "imageUrls": _imageUrls,
           "updatedAt": DateTime.now().toIso8601String(),
         });
@@ -171,6 +189,10 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
           "category": category,
           "price": price,
           "description": description,
+          "quantity": quantity,
+          "qty": quantity,
+          "inStock": inStock,
+          "stockStatus": stockStatus,
           "imageCount": count.toString(),
           "createdAt": DateTime.now().toIso8601String(),
         });
@@ -405,6 +427,175 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
 
                   const SizedBox(height: 20),
 
+                  // ─── QUANTITY SECTION ───
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _fieldLabel('STOCK QUANTITY'),
+                      const Text(
+                        'Default: 1 unit',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontFamily: 'DM Sans',
+                          color: Color(0xFF94A3B8),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: const Color(0xFFCBD5E1),
+                        width: 1.0,
+                      ),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x06000000),
+                          blurRadius: 6,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        _qtyAdjustButton(
+                          icon: Icons.remove,
+                          tooltip: 'Decrease quantity',
+                          onPressed: () {
+                            final current =
+                                int.tryParse(_quantityController.text.trim()) ??
+                                    1;
+                            if (current > 1) {
+                              HapticFeedback.selectionClick();
+                              setState(() {
+                                _quantityController.text =
+                                    (current - 1).toString();
+                              });
+                            }
+                          },
+                        ),
+                        Expanded(
+                          child: TextField(
+                            controller: _quantityController,
+                            textAlign: TextAlign.center,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                            style: const TextStyle(
+                              fontSize: 18,
+                              color: AppColors.vText,
+                              fontFamily: 'DM Mono',
+                              fontWeight: FontWeight.w700,
+                            ),
+                            decoration: const InputDecoration(
+                              border: InputBorder.none,
+                              hintText: '1',
+                              hintStyle: TextStyle(
+                                color: AppColors.vSub,
+                                fontSize: 16,
+                                fontFamily: 'DM Mono',
+                              ),
+                              contentPadding: EdgeInsets.zero,
+                            ),
+                            onChanged: (_) {
+                              setState(() {});
+                            },
+                          ),
+                        ),
+                        _qtyAdjustButton(
+                          icon: Icons.add,
+                          tooltip: 'Increase quantity',
+                          onPressed: () {
+                            final current =
+                                int.tryParse(_quantityController.text.trim()) ??
+                                    1;
+                            HapticFeedback.selectionClick();
+                            setState(() {
+                              _quantityController.text =
+                                  (current + 1).toString();
+                            });
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  // Preset pills for fast seller convenience
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [1, 2, 5, 10, 25, 50, 100].map((preset) {
+                      final isSelected =
+                          _quantityController.text.trim() == preset.toString();
+                      return GestureDetector(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() {
+                            _quantityController.text = preset.toString();
+                          });
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? const Color(0xFF1E3A8A)
+                                : Colors.white,
+                            borderRadius: BorderRadius.circular(100),
+                            border: Border.all(
+                              color: isSelected
+                                  ? const Color(0xFF1E3A8A)
+                                  : const Color(0xFFCBD5E1),
+                              width: isSelected ? 1.2 : 0.8,
+                            ),
+                            boxShadow: isSelected
+                                ? const [
+                                    BoxShadow(
+                                      color: Color(0x331E3A8A),
+                                      blurRadius: 6,
+                                      offset: Offset(0, 2),
+                                    ),
+                                  ]
+                                : const [
+                                    BoxShadow(
+                                      color: Color(0x06000000),
+                                      blurRadius: 4,
+                                      offset: Offset(0, 1),
+                                    ),
+                                  ],
+                          ),
+                          child: Text(
+                            '$preset',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontFamily: 'DM Mono',
+                              fontWeight: isSelected
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
+                              color: isSelected
+                                  ? Colors.white
+                                  : const Color(0xFF334155),
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+
+                  const SizedBox(height: 20),
+
                   // ─── CATEGORY FIELD ───
                   _fieldLabel('CATEGORY'),
                   const SizedBox(height: 8),
@@ -600,6 +791,34 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
         ],
       ),
       child: child,
+    );
+  }
+
+  Widget _qtyAdjustButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onPressed,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            width: 38,
+            height: 38,
+            alignment: Alignment.center,
+            child: Icon(
+              icon,
+              color: const Color(0xFF1E293B),
+              size: 18,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

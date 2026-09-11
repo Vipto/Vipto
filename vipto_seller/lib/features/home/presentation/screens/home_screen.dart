@@ -8,10 +8,12 @@ import 'package:vipto_seller/features/upload/presentation/screens/product_detail
 
 class HomeScreen extends StatefulWidget {
   final String phone;
+  final VoidCallback? onNavigateToProducts;
 
   const HomeScreen({
     super.key,
     required this.phone,
+    this.onNavigateToProducts,
   });
 
   @override
@@ -196,6 +198,7 @@ class _HomeScreenState extends State<HomeScreen>
                         requestCount: requestCount,
                         reachCount: _reachCount,
                         pendingRequests: pendingRequests,
+                        onProductsTap: widget.onNavigateToProducts,
                       ),
                     ),
 
@@ -514,12 +517,14 @@ class _MetricsRow extends StatelessWidget {
   final String requestCount;
   final String reachCount;
   final int pendingRequests;
+  final VoidCallback? onProductsTap;
 
   const _MetricsRow({
     required this.productCount,
     required this.requestCount,
     required this.reachCount,
     required this.pendingRequests,
+    this.onProductsTap,
   });
 
   @override
@@ -529,11 +534,20 @@ class _MetricsRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: _MetricCard(
-              title: 'Products',
-              value: productCount,
-              accentColor: const Color(0xFF1E3A8A),
-              icon: Icons.inventory_2_rounded,
+            child: GestureDetector(
+              onTap: onProductsTap != null
+                  ? () {
+                      HapticFeedback.lightImpact();
+                      onProductsTap!();
+                    }
+                  : null,
+              behavior: HitTestBehavior.opaque,
+              child: _MetricCard(
+                title: 'Products',
+                value: productCount,
+                accentColor: const Color(0xFF1E3A8A),
+                icon: Icons.inventory_2_rounded,
+              ),
             ),
           ),
           const SizedBox(width: 10),
@@ -894,6 +908,11 @@ class _ProductGridTileState extends State<_ProductGridTile>
                               initialCategory: category,
                               initialDescription:
                                   widget.data['description']?.toString() ?? '',
+                              initialQuantity: int.tryParse(
+                                      widget.data['quantity']?.toString() ??
+                                          widget.data['qty']?.toString() ??
+                                          '') ??
+                                  1,
                               imageCount: imageUrls.isNotEmpty
                                   ? imageUrls.length
                                   : (int.tryParse(
