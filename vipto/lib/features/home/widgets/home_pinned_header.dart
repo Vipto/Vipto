@@ -5,7 +5,7 @@ import 'category_filter.dart';
 import 'home_motion.dart';
 import 'home_search_bar.dart';
 
-/// Sticky search + category section pinned below the home header.
+/// Sticky search + category section pinned below the home header matching vipto_home_v3.html.
 class HomePinnedHeader extends StatelessWidget {
   final TextEditingController searchController;
   final FocusNode searchFocusNode;
@@ -31,24 +31,27 @@ class HomePinnedHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: AppColorPalette.neutral50,
+      color: AppColorPalette.canvas,
       padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.md,
-        AppSpacing.lg,
-        AppSpacing.sm,
+        0,
+        10,
+        0,
+        8,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          HomeSearchBar(
-            controller: searchController,
-            focusNode: searchFocusNode,
-            onQuerySubmitted: onSearchSubmitted,
-            onClear: onSearchClear,
-            onFocusChanged: onSearchFocusChanged,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+            child: HomeSearchBar(
+              controller: searchController,
+              focusNode: searchFocusNode,
+              onQuerySubmitted: onSearchSubmitted,
+              onClear: onSearchClear,
+              onFocusChanged: onSearchFocusChanged,
+            ),
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: 8),
           CategoryFilter(
             categories: categories,
             selected: selectedCategory,
@@ -83,10 +86,10 @@ class HomePinnedHeaderDelegate extends SliverPersistentHeaderDelegate {
   });
 
   @override
-  double get minExtent => 144;
+  double get minExtent => 138.0;
 
   @override
-  double get maxExtent => 144;
+  double get maxExtent => 138.0;
 
   @override
   Widget build(
@@ -100,16 +103,17 @@ class HomePinnedHeaderDelegate extends SliverPersistentHeaderDelegate {
       child: Material(
         elevation: overlapsContent ? 2 : 0,
         shadowColor: AppShadows.level2.first.color,
-        color: AppColorPalette.neutral50,
+        color: AppColorPalette.canvas,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
+          duration: const Duration(milliseconds: 200),
           curve: HomeMotion.emphasized,
           decoration: BoxDecoration(
+            color: AppColorPalette.canvas,
             border: Border(
               bottom: BorderSide(
                 color: overlapsContent
-                    ? AppColorPalette.neutral200
-                    : AppColorPalette.neutral50,
+                    ? AppColorPalette.line
+                    : AppColorPalette.canvas,
               ),
             ),
           ),

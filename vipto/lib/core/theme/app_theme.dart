@@ -1,28 +1,28 @@
 import 'package:flutter/material.dart';
 import 'tokens.dart';
 
-/// Backward compatibility colors (still exported for use throughout app)
+/// Backward compatibility colors cleanly mapped to AppColorPalette
 class AppColors {
   AppColors._();
 
   // Core brand
-  static const Color vBlue = Color(0xFF1E3A8A);
-  static const Color vBlueLight = Color(0xFF3B5FC0);
-  static const Color vBluePale = Color(0xFFDBEAFE);
+  static const Color vBlue = AppColorPalette.primaryDark;
+  static const Color vBlueLight = AppColorPalette.primary500;
+  static const Color vBluePale = AppColorPalette.primary100;
 
   // Neutrals
-  static const Color vGray = Color(0xFFF8FAFC);
-  static const Color vSlate = Color(0xFFF1F5F9);
-  static const Color vText = Color(0xFF0F172A);
-  static const Color vSub = Color(0xFF64748B);
-  static const Color vBorderLight = Color(0xFFE2E8F0);
+  static const Color vGray = AppColorPalette.neutral50;
+  static const Color vSlate = AppColorPalette.neutral100;
+  static const Color vText = AppColorPalette.textPrimary;
+  static const Color vSub = AppColorPalette.textSecondary;
+  static const Color vBorderLight = AppColorPalette.neutral200;
 
   // Status
-  static const Color vGreen = Color(0xFF10B981);
-  static const Color vGreenLight = Color(0xFFD1FAE5);
-  static const Color vGreenDark = Color(0xFF065F46);
-  static const Color vOrange = Color(0xFFF59E0B);
-  static const Color vRed = Color(0xFFEF4444);
+  static const Color vGreen = AppColorPalette.success500;
+  static const Color vGreenLight = AppColorPalette.success100;
+  static const Color vGreenDark = AppColorPalette.successDark;
+  static const Color vOrange = AppColorPalette.warning500;
+  static const Color vRed = AppColorPalette.error500;
   static const Color vWhite = Colors.white;
 }
 
@@ -30,28 +30,27 @@ class AppTheme {
   AppTheme._();
 
   static ThemeData get theme {
-    const Color primaryColor = Color(0xFF2563EB);
+    const Color primaryColor = AppColorPalette.primary500;
 
     return ThemeData(
       useMaterial3: true,
-      fontFamily: AppTypography.fontFamily,
 
       // ── COLOR SCHEME ───────────────────────────────────────────────────
       colorScheme: ColorScheme.fromSeed(
-        seedColor: primaryColor,
-        primary: primaryColor,
+        seedColor: AppColorPalette.navy800,
+        primary: AppColorPalette.navy800,
         secondary: AppColorPalette.primary500,
-        tertiary: AppColorPalette.success500,
-        error: AppColorPalette.error500,
-        errorContainer: AppColorPalette.error50,
+        tertiary: AppColorPalette.mint,
+        error: AppColorPalette.coral,
+        errorContainer: AppColorPalette.coralTint,
         onError: Colors.white,
         surface: AppColorPalette.surface,
-        onSurface: AppColorPalette.textPrimary,
+        onSurface: AppColorPalette.ink,
         brightness: Brightness.light,
       ),
 
-      scaffoldBackgroundColor: AppColorPalette.neutral50,
-      canvasColor: AppColorPalette.surface,
+      scaffoldBackgroundColor: AppColorPalette.canvas,
+      canvasColor: AppColorPalette.canvas,
 
       // ── TEXT THEME ─────────────────────────────────────────────────────
       textTheme: TextTheme(
@@ -128,6 +127,7 @@ class AppTheme {
           ),
           textStyle: AppTypography.labelLarge.copyWith(
             color: Colors.white,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
@@ -139,7 +139,7 @@ class AppTheme {
           disabledForegroundColor: AppColorPalette.textTertiary,
           side: const BorderSide(
             color: AppColorPalette.neutral200,
-            width: 1,
+            width: 1.2,
           ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.md),
@@ -148,7 +148,9 @@ class AppTheme {
             vertical: AppSpacing.lg,
             horizontal: AppSpacing.lg,
           ),
-          textStyle: AppTypography.labelLarge,
+          textStyle: AppTypography.labelLarge.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
 
@@ -161,7 +163,7 @@ class AppTheme {
             horizontal: AppSpacing.md,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.md),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
           textStyle: AppTypography.labelLarge,
         ),
@@ -170,7 +172,7 @@ class AppTheme {
       // ── INPUT DECORATION THEME ────────────────────────────────────────
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColorPalette.neutral50,
+        fillColor: AppColorPalette.surface,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.lg,
           vertical: AppSpacing.lg,
@@ -178,35 +180,35 @@ class AppTheme {
 
         // Borders
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           borderSide: const BorderSide(
             color: AppColorPalette.neutral200,
-            width: 1,
+            width: 1.2,
           ),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           borderSide: const BorderSide(
             color: AppColorPalette.neutral200,
-            width: 1,
+            width: 1.2,
           ),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           borderSide: const BorderSide(
             color: primaryColor,
             width: 2,
           ),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           borderSide: const BorderSide(
             color: AppColorPalette.error500,
-            width: 1,
+            width: 1.2,
           ),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           borderSide: const BorderSide(
             color: AppColorPalette.error500,
             width: 2,
@@ -263,7 +265,7 @@ class AppTheme {
         color: AppColorPalette.surface,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           side: const BorderSide(
             color: AppColorPalette.neutral200,
             width: 1,
@@ -277,7 +279,7 @@ class AppTheme {
         backgroundColor: AppColorPalette.surface,
         elevation: 16,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
         titleTextStyle: AppTypography.h3.copyWith(
           color: AppColorPalette.textPrimary,
@@ -288,27 +290,27 @@ class AppTheme {
       ),
 
       // ── BOTTOM SHEET THEME ────────────────────────────────────────────
-      bottomSheetTheme: BottomSheetThemeData(
+      bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColorPalette.surface,
         elevation: 16,
-        shape: const RoundedRectangleBorder(
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
-            top: Radius.circular(AppRadius.xl),
+            top: Radius.circular(AppRadius.sheet),
           ),
         ),
-        constraints: const BoxConstraints(maxWidth: double.infinity),
+        constraints: BoxConstraints(maxWidth: double.infinity),
         modalElevation: 16,
         modalBackgroundColor: AppColorPalette.surface,
       ),
 
       // ── FLOATING ACTION BUTTON ────────────────────────────────────────
-      floatingActionButtonTheme: FloatingActionButtonThemeData(
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
         backgroundColor: primaryColor,
         foregroundColor: Colors.white,
         elevation: 8,
         focusElevation: 12,
         hoverElevation: 12,
-        shape: const CircleBorder(),
+        shape: CircleBorder(),
       ),
 
       // ── SNACK BAR THEME ────────────────────────────────────────────────
@@ -319,70 +321,16 @@ class AppTheme {
         ),
         elevation: 8,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
         ),
         behavior: SnackBarBehavior.floating,
       ),
 
       // ── PROGRESS INDICATOR THEME ───────────────────────────────────────
-      progressIndicatorTheme: ProgressIndicatorThemeData(
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
         color: primaryColor,
         linearTrackColor: AppColorPalette.neutral200,
         circularTrackColor: AppColorPalette.neutral200,
-      ),
-
-      // ── SLIDER THEME ───────────────────────────────────────────────────
-      sliderTheme: SliderThemeData(
-        activeTrackColor: primaryColor,
-        inactiveTrackColor: AppColorPalette.neutral200,
-        thumbColor: primaryColor,
-        overlayColor: primaryColor.withOpacity(0.1),
-        valueIndicatorColor: primaryColor,
-        valueIndicatorTextStyle: AppTypography.label.copyWith(
-          color: Colors.white,
-        ),
-      ),
-
-      // ── SWITCH THEME ───────────────────────────────────────────────────
-      switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateColor.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? primaryColor
-              : AppColorPalette.neutral300,
-        ),
-        trackColor: WidgetStateColor.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? primaryColor.withOpacity(0.5)
-              : AppColorPalette.neutral200,
-        ),
-      ),
-
-      // ── CHECKBOX THEME ────────────────────────────────────────────────
-      checkboxTheme: CheckboxThemeData(
-        fillColor: WidgetStateColor.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? primaryColor
-              : Colors.transparent,
-        ),
-        side: const BorderSide(
-          color: AppColorPalette.neutral300,
-          width: 2,
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.xs),
-        ),
-      ),
-
-      // ── RADIO THEME ────────────────────────────────────────────────────
-      radioTheme: RadioThemeData(
-        fillColor: WidgetStateColor.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? primaryColor
-              : Colors.transparent,
-        ),
-        overlayColor: WidgetStateColor.resolveWith(
-          (states) => primaryColor.withOpacity(0.1),
-        ),
       ),
 
       // ── DIVIDER THEME ────────────────────────────────────────────────
@@ -390,44 +338,6 @@ class AppTheme {
         color: AppColorPalette.neutral200,
         thickness: 1,
         space: 1,
-      ),
-
-      // ── NAVIGATION BAR THEME ───────────────────────────────────────────
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: AppColorPalette.surface,
-        labelTextStyle: WidgetStateTextStyle.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? AppTypography.labelSmall.copyWith(
-                  color: primaryColor,
-                  fontWeight: FontWeight.w700,
-                )
-              : AppTypography.labelSmall.copyWith(
-                  color: AppColorPalette.textSecondary,
-                ),
-        ),
-        iconTheme: WidgetStateProperty.resolveWith(
-          (states) => IconThemeData(
-            color: states.contains(WidgetState.selected)
-                ? primaryColor
-                : AppColorPalette.textSecondary,
-            size: 24,
-          ),
-        ),
-      ),
-
-      // ── BOTTOM NAVIGATION BAR THEME ────────────────────────────────────
-      bottomNavigationBarTheme: BottomNavigationBarThemeData(
-        backgroundColor: AppColorPalette.surface,
-        selectedItemColor: primaryColor,
-        unselectedItemColor: AppColorPalette.textSecondary,
-        selectedLabelStyle: AppTypography.labelSmall.copyWith(
-          color: primaryColor,
-        ),
-        unselectedLabelStyle: AppTypography.labelSmall.copyWith(
-          color: AppColorPalette.textSecondary,
-        ),
-        elevation: 8,
-        type: BottomNavigationBarType.fixed,
       ),
     );
   }

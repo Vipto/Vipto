@@ -329,8 +329,8 @@ class ViptoImage extends StatelessWidget {
       fit: fit,
       fadeInDuration: AppAnimations.normal,
       fadeOutDuration: AppAnimations.fast,
-      placeholder: (_, __) => _loadingPlaceholder(),
-      errorWidget: (_, __, ___) => _errorPlaceholder(),
+      placeholder: (context, url) => _loadingPlaceholder(),
+      errorWidget: (context, url, error) => _errorPlaceholder(),
       memCacheHeight: _safeCacheDimension(resolvedHeight),
       memCacheWidth: _safeCacheDimension(resolvedWidth),
     );
@@ -396,7 +396,7 @@ class _ShimmerBoxState extends State<ShimmerBox>
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: _animation,
-      builder: (_, __) => Opacity(
+      builder: (context, child) => Opacity(
         opacity: _animation.value,
         child: Container(
           width: widget.width,
@@ -509,7 +509,7 @@ class StatusBadge extends StatelessWidget {
         color: colors['background'],
         borderRadius: BorderRadius.circular(AppRadius.full),
         border: Border.all(
-          color: colors['background']!.withOpacity(0.5),
+          color: colors['background']!.withValues(alpha: 0.5),
           width: 1,
         ),
       ),

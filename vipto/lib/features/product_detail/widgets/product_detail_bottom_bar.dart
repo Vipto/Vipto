@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/vipto_widgets.dart';
 
-/// Sticky bottom action bar for product detail with animated request states.
+/// Sticky bottom action bar for product detail with animated morphing request states.
 class ProductDetailBottomBar extends StatefulWidget {
   final bool requestSent;
   final bool requestLoading;
@@ -35,7 +35,7 @@ class _ProductDetailBottomBarState extends State<ProductDetailBottomBar>
       duration: AppAnimations.normal,
       vsync: this,
     );
-    _successScale = Tween<double>(begin: 0.85, end: 1).animate(
+    _successScale = Tween<double>(begin: 0.88, end: 1.0).animate(
       CurvedAnimation(
         parent: _successController,
         curve: AppAnimations.curveEntrance,
@@ -66,10 +66,16 @@ class _ProductDetailBottomBarState extends State<ProductDetailBottomBar>
     return Container(
       decoration: BoxDecoration(
         color: AppColorPalette.surface,
-        border: Border(
-          top: BorderSide(color: AppColorPalette.neutral200),
+        border: const Border(
+          top: BorderSide(color: AppColorPalette.neutral200, width: 1),
         ),
-        boxShadow: AppShadows.level3,
+        boxShadow: [
+          BoxShadow(
+            color: AppColorPalette.primaryDark.withValues(alpha: 0.08),
+            blurRadius: 20,
+            offset: const Offset(0, -6),
+          ),
+        ],
       ),
       child: SafeArea(
         top: false,
@@ -81,11 +87,14 @@ class _ProductDetailBottomBarState extends State<ProductDetailBottomBar>
             AppSpacing.md,
           ),
           child: AnimatedSwitcher(
-            duration: AppAnimations.fast,
-            switchInCurve: AppAnimations.curveEntrance,
+            duration: AppAnimations.normal,
+            switchInCurve: AppAnimations.curveEmphasis,
             switchOutCurve: AppAnimations.curveDismissal,
             child: widget.requestSent
-                ? _SuccessBanner(scaleAnimation: _successScale)
+                ? _SuccessBanner(
+                    scaleAnimation: _successScale,
+                    onVisitStore: widget.onVisitStore,
+                  )
                 : _ActionButtons(
                     requestLoading: widget.requestLoading,
                     onCheckAvailability: widget.onCheckAvailability,
@@ -116,15 +125,24 @@ class _ActionButtons extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         ViptoPrimaryButton(
-          label: requestLoading ? 'Sending...' : 'Check Availability',
+          label: requestLoading ? 'Sending Inquiry to Store...' : 'Check Availability',
           icon: Icons.check_circle_outline_rounded,
           isLoading: requestLoading,
           isFullWidth: true,
           onTap: requestLoading ? null : onCheckAvailability,
         ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          '⚡ Store typically responds in 3–5 minutes during hours',
+          style: AppTypography.captionSmall.copyWith(
+            color: AppColorPalette.textTertiary,
+            fontSize: 11,
+          ),
+          textAlign: TextAlign.center,
+        ),
         const SizedBox(height: AppSpacing.sm),
         ViptoSecondaryButton(
-          label: 'Visit Store',
+          label: 'Visit Store (Get Directions)',
           icon: Icons.directions_rounded,
           isFullWidth: true,
           onTap: requestLoading ? null : onVisitStore,
@@ -136,71 +154,89 @@ class _ActionButtons extends StatelessWidget {
 
 class _SuccessBanner extends StatelessWidget {
   final Animation<double> scaleAnimation;
+  final VoidCallback onVisitStore;
 
-  const _SuccessBanner({required this.scaleAnimation});
+  const _SuccessBanner({
+    required this.scaleAnimation,
+    required this.onVisitStore,
+  });
 
   @override
   Widget build(BuildContext context) {
     return ScaleTransition(
       scale: scaleAnimation,
-      child: Container(
+      child: Column(
         key: const ValueKey('success'),
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: AppSpacing.lg,
-        ),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [
-              AppColorPalette.success100,
-              AppColorPalette.success50,
-            ],
-          ),
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: AppColorPalette.success500.withValues(alpha: 0.25)),
-          boxShadow: AppShadows.level1,
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: AppColorPalette.surface,
-                shape: BoxShape.circle,
-                boxShadow: AppShadows.level1,
-              ),
-              child: const Icon(
-                Icons.check_circle_rounded,
-                color: AppColorPalette.success500,
-                size: 26,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Request sent!',
-                    style: AppTypography.title.copyWith(
-                      color: AppColorPalette.successDark,
-                      fontSize: 16,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'The store will confirm availability soon.',
-                    style: AppTypography.caption.copyWith(
-                      color: AppColorPalette.successDark.withValues(alpha: 0.85),
-                    ),
-                  ),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [
+                  AppColorPalette.success100,
+                  AppColorPalette.success50,
                 ],
               ),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(
+                color: AppColorPalette.success500.withValues(alpha: 0.4),
+                width: 1.2,
+              ),
+              boxShadow: AppShadows.level1,
             ),
-          ],
-        ),
+            child: Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: const BoxDecoration(
+                    color: AppColorPalette.surface,
+                    shape: BoxShape.circle,
+                    boxShadow: AppShadows.level1,
+                  ),
+                  child: const Icon(
+                    Icons.check_circle_rounded,
+                    color: AppColorPalette.success500,
+                    size: 26,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Request Sent to Store!',
+                        style: AppTypography.title.copyWith(
+                          color: AppColorPalette.successDark,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'The store owner will confirm stock. You can track this in My Requests.',
+                        style: AppTypography.caption.copyWith(
+                          color: AppColorPalette.successDark.withValues(alpha: 0.85),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          ViptoSecondaryButton(
+            label: 'Get Directions to Store',
+            icon: Icons.directions_rounded,
+            isFullWidth: true,
+            onTap: onVisitStore,
+          ),
+        ],
       ),
     );
   }
@@ -219,16 +255,17 @@ class ProductDetailSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final priceLabel = price.isEmpty ? 'Price on request' : '₹$price';
+    final priceLabel = price.isEmpty ? 'Ask in Store' : '₹$price';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           priceLabel,
-          style: AppTypography.h1.copyWith(
+          style: AppTypography.displayLarge.copyWith(
             color: AppColorPalette.primaryDark,
             fontSize: 32,
+            fontWeight: FontWeight.w900,
             height: 1.1,
           ),
         ),
@@ -239,15 +276,39 @@ class ProductDetailSummary extends StatelessWidget {
             style: AppTypography.body.copyWith(
               color: AppColorPalette.textPrimary,
               height: 1.5,
+              fontSize: 14,
             ),
           ),
         ],
         const SizedBox(height: AppSpacing.sm),
-        Text(
-          'Available at a nearby store. Send a request to confirm stock.',
-          style: AppTypography.body.copyWith(
-            color: AppColorPalette.textSecondary,
-            height: 1.6,
+        Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          decoration: BoxDecoration(
+            color: AppColorPalette.primary50,
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            border: Border.all(color: AppColorPalette.primary100),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.storefront_rounded,
+                size: 16,
+                color: AppColorPalette.primary500,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  'Physical Store Stock · Tap Check Availability or visit directly.',
+                  style: AppTypography.caption.copyWith(
+                    color: AppColorPalette.primary500,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ],

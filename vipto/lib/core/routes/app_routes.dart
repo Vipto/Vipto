@@ -34,15 +34,15 @@ class AppRoutes {
   }
 
   static PageRoute _fade(Widget page) => PageRouteBuilder(
-        pageBuilder: (_, __, ___) => page,
-        transitionsBuilder: (_, anim, __, child) =>
+        pageBuilder: (context, animation, secondaryAnimation) => page,
+        transitionsBuilder: (context, anim, secondaryAnim, child) =>
             FadeTransition(opacity: anim, child: child),
         transitionDuration: const Duration(milliseconds: 300),
       );
 
   static PageRoute _slide(Widget page) => PageRouteBuilder(
-        pageBuilder: (_, __, ___) => page,
-        transitionsBuilder: (_, anim, __, child) => SlideTransition(
+        pageBuilder: (context, animation, secondaryAnimation) => page,
+        transitionsBuilder: (context, anim, secondaryAnim, child) => SlideTransition(
           position: Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero)
               .animate(CurvedAnimation(parent: anim, curve: Curves.easeOut)),
           child: child,

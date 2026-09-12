@@ -32,17 +32,17 @@ class ProductMapPreview extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           child: Ink(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.lg),
+              borderRadius: BorderRadius.circular(AppRadius.md),
               border: Border.all(color: AppColorPalette.neutral200),
               boxShadow: AppShadows.level1,
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.lg),
+              borderRadius: BorderRadius.circular(AppRadius.md),
               child: SizedBox(
-                height: 168,
+                height: 172,
                 width: double.infinity,
                 child: Stack(
                   fit: StackFit.expand,
@@ -58,7 +58,7 @@ class ProductMapPreview extends StatelessWidget {
                           end: Alignment.bottomCenter,
                           colors: [
                             Colors.transparent,
-                            Colors.black.withValues(alpha: 0.28),
+                            Colors.black.withValues(alpha: 0.32),
                           ],
                         ),
                       ),
@@ -69,10 +69,10 @@ class ProductMapPreview extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.md,
-                          vertical: AppSpacing.sm,
+                          vertical: AppSpacing.xs,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColorPalette.surface.withValues(alpha: 0.94),
+                          color: AppColorPalette.surface.withValues(alpha: 0.95),
                           borderRadius: BorderRadius.circular(AppRadius.full),
                           boxShadow: AppShadows.level1,
                         ),
@@ -89,6 +89,7 @@ class ProductMapPreview extends StatelessWidget {
                               distanceLabel,
                               style: AppTypography.labelSmall.copyWith(
                                 color: AppColorPalette.textPrimary,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ],
@@ -101,7 +102,7 @@ class ProductMapPreview extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.md,
-                          vertical: AppSpacing.sm,
+                          vertical: AppSpacing.xs,
                         ),
                         decoration: BoxDecoration(
                           color: AppColorPalette.primary500,
@@ -112,16 +113,17 @@ class ProductMapPreview extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'Open Maps',
+                              'Get Directions',
                               style: AppTypography.labelSmall.copyWith(
-                                color: AppColorPalette.textInverse,
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                             const SizedBox(width: AppSpacing.xs),
                             const Icon(
-                              Icons.open_in_new_rounded,
-                              size: 14,
-                              color: AppColorPalette.textInverse,
+                              Icons.directions_rounded,
+                              size: 15,
+                              color: Colors.white,
                             ),
                           ],
                         ),
@@ -171,9 +173,9 @@ class _StyledMapPreview extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
+                width: 50,
+                height: 50,
+                decoration: const BoxDecoration(
                   color: AppColorPalette.surface,
                   shape: BoxShape.circle,
                   boxShadow: AppShadows.level2,
@@ -181,7 +183,7 @@ class _StyledMapPreview extends StatelessWidget {
                 child: const Icon(
                   Icons.location_on_rounded,
                   color: AppColorPalette.primary500,
-                  size: 28,
+                  size: 30,
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -194,6 +196,7 @@ class _StyledMapPreview extends StatelessWidget {
                     address,
                     style: AppTypography.caption.copyWith(
                       color: AppColorPalette.textSecondary,
+                      fontWeight: FontWeight.w500,
                     ),
                     textAlign: TextAlign.center,
                     maxLines: 2,
@@ -202,7 +205,7 @@ class _StyledMapPreview extends StatelessWidget {
                 )
               else if (hasCoordinates)
                 Text(
-                  'Store location available',
+                  'Store location coordinates available',
                   style: AppTypography.caption.copyWith(
                     color: AppColorPalette.textSecondary,
                   ),
@@ -219,7 +222,7 @@ class _MapGridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = AppColorPalette.neutral200.withValues(alpha: 0.55)
+      ..color = AppColorPalette.neutral200.withValues(alpha: 0.65)
       ..strokeWidth = 1;
 
     const spacing = 28.0;

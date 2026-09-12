@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../core/constants/app_constants.dart';
 import '../models/shop_model.dart';
@@ -143,7 +144,7 @@ class FirestoreService {
       results.sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
       return results;
     } catch (e) {
-      print('FIRESTORE ERROR: $e');
+      debugPrint('FIRESTORE ERROR: $e');
       return [];
     }
   }

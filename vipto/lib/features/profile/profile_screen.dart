@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
-import '../../core/theme/app_theme.dart';
+import 'package:flutter/services.dart';
+
+import '../../core/theme/tokens.dart';
 import '../../core/routes/app_routes.dart';
 import '../../core/widgets/vipto_widgets.dart';
+import '../../models/request_model.dart';
+import '../../services/firestore_service.dart';
 import '../../services/session_service.dart';
 import '../home/widgets/login_bottom_sheet.dart';
 
@@ -14,6 +18,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _loggedIn = false;
+  String? _userId;
   String? _name;
   String? _phone;
   bool _loading = true;
@@ -27,9 +32,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _load() async {
     final loggedIn = await SessionService.instance.isLoggedIn();
     final session = await SessionService.instance.getSessionData();
+    final userId = await SessionService.instance.getUserId();
+
     if (mounted) {
       setState(() {
         _loggedIn = loggedIn;
+        _userId = userId;
         _name = session['name'];
         _phone = session['phone'];
         _loading = false;
@@ -38,29 +46,66 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _logout() async {
+    HapticFeedback.lightImpact();
     final confirm = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Sign out?'),
-        content: const Text('You can sign in again anytime.'),
+        backgroundColor: AppColorPalette.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        title: Text(
+          'Sign out of Vipto?',
+          style: AppTypography.title.copyWith(
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        content: Text(
+          'You can sign back in anytime with your phone number to view past requests.',
+          style: AppTypography.body.copyWith(
+            color: AppColorPalette.textSecondary,
+            fontSize: 14,
+          ),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(
+              'Cancel',
+              style: AppTypography.labelLarge.copyWith(
+                color: AppColorPalette.textSecondary,
+              ),
+            ),
+          ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Sign out'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColorPalette.error500,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+              ),
+            ),
+            child: const Text('Sign Out'),
           ),
         ],
       ),
     );
+
     if (confirm == true) {
       await SessionService.instance.clearSession();
       if (mounted) {
         setState(() {
           _loggedIn = false;
+          _userId = null;
           _name = null;
           _phone = null;
         });
+        ViptoSnackbar.show(
+          context,
+          message: 'Signed out successfully.',
+          isSuccess: true,
+        );
       }
     }
   }
@@ -68,55 +113,74 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.vGray,
-      body: Column(
-        children: [
-          Container(
-            color: AppColors.vBlue,
-            padding: EdgeInsets.only(
-              top: MediaQuery.of(context).padding.top + 6,
-              left: 16,
-              right: 16,
-              bottom: 14,
-            ),
-            child: const Row(
-              children: [
-                Text(
-                  'Profile',
-                  style: TextStyle(
-                      color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator(color: AppColors.vBlue))
-                : SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
-                    child: _loggedIn
-                        ? _LoggedInProfile(
-                            name: _name ?? 'User',
-                            phone: _phone ?? '',
-                            onLogout: _logout,
-                          )
-                        : _GuestProfile(onLogin: () async {
-                            await showLoginBottomSheet(context, onSuccess: _load);
-                          }),
+      backgroundColor: AppColorPalette.neutral50,
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Top Bar
+            Container(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.md,
+              ),
+              color: AppColorPalette.surface,
+              child: Row(
+                children: [
+                  Text(
+                    'Profile & Account',
+                    style: AppTypography.h2.copyWith(
+                      color: AppColorPalette.textPrimary,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 22,
+                    ),
                   ),
-          ),
-        ],
+                ],
+              ),
+            ),
+            const Divider(height: 1, color: AppColorPalette.neutral200),
+
+            Expanded(
+              child: _loading
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColorPalette.primary500,
+                      ),
+                    )
+                  : SingleChildScrollView(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      physics: const BouncingScrollPhysics(),
+                      child: _loggedIn
+                          ? _LoggedInProfile(
+                              userId: _userId,
+                              name: _name ?? 'Vipto User',
+                              phone: _phone ?? '',
+                              onLogout: _logout,
+                            )
+                          : _GuestProfile(onLogin: () async {
+                              await showLoginBottomSheet(
+                                context,
+                                onSuccess: _load,
+                              );
+                            }),
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
 class _LoggedInProfile extends StatelessWidget {
+  final String? userId;
   final String name;
   final String phone;
   final VoidCallback onLogout;
 
   const _LoggedInProfile({
+    required this.userId,
     required this.name,
     required this.phone,
     required this.onLogout,
@@ -128,135 +192,314 @@ class _LoggedInProfile extends StatelessWidget {
 
     return Column(
       children: [
-        const SizedBox(height: 16),
-        // Avatar
-        Container(
-          width: 80,
-          height: 80,
-          decoration: BoxDecoration(
-            color: AppColors.vBlue,
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: Center(
-            child: Text(
-              initials,
-              style: const TextStyle(
-                  fontSize: 32, fontWeight: FontWeight.w700, color: Colors.white),
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        Text(name,
-            style: TextStyle(
-                fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.vText)),
-        const SizedBox(height: 4),
-        Text('+91 $phone',
-            style: const TextStyle(fontSize: 13, color: AppColors.vSub)),
-
-        const SizedBox(height: 24),
-
-        // Info card
+        // User Identity Card
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.vBorderLight, width: 0.5),
+            color: AppColorPalette.surface,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: AppColorPalette.neutral200),
+            boxShadow: AppShadows.level1,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      AppColorPalette.primary500,
+                      Color(0xFF162D91),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: Center(
+                  child: Text(
+                    initials,
+                    style: AppTypography.displayLarge.copyWith(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: AppTypography.title.copyWith(
+                        color: AppColorPalette.textPrimary,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      phone.isNotEmpty ? '+91 $phone' : 'Phone verified',
+                      style: AppTypography.caption.copyWith(
+                        color: AppColorPalette.textSecondary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColorPalette.success50,
+                        borderRadius: BorderRadius.circular(AppRadius.full),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.check_circle_rounded,
+                            size: 12,
+                            color: AppColorPalette.successDark,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Active Customer',
+                            style: AppTypography.caption.copyWith(
+                              color: AppColorPalette.successDark,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+
+        // Live stats card
+        if (userId != null)
+          StreamBuilder<List<RequestModel>>(
+            stream: FirestoreService.instance.streamUserRequests(userId!),
+            builder: (context, snapshot) {
+              final requests = snapshot.data ?? [];
+              final confirmed = requests
+                  .where((r) => r.status.toLowerCase() == 'confirmed')
+                  .length;
+
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColorPalette.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: AppColorPalette.neutral200),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Text(
+                            '${requests.length}',
+                            style: AppTypography.displayLarge.copyWith(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w900,
+                              color: AppColorPalette.primary500,
+                            ),
+                          ),
+                          Text(
+                            'Total Inquiries',
+                            style: AppTypography.caption.copyWith(
+                              color: AppColorPalette.textSecondary,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      width: 1,
+                      height: 32,
+                      color: AppColorPalette.neutral200,
+                    ),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Text(
+                            '$confirmed',
+                            style: AppTypography.displayLarge.copyWith(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w900,
+                              color: AppColorPalette.successDark,
+                            ),
+                          ),
+                          Text(
+                            'Confirmed In-Stock',
+                            style: AppTypography.caption.copyWith(
+                              color: AppColorPalette.textSecondary,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        const SizedBox(height: AppSpacing.md),
+
+        // Settings / App Info Container
+        Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: AppColorPalette.surface,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: AppColorPalette.neutral200),
+            boxShadow: AppShadows.level1,
           ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Account Info',
-                  style: TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.vText)),
-              const SizedBox(height: 12),
-              _InfoRow(icon: Icons.person_rounded, label: 'Name', value: name),
-              const Divider(color: AppColors.vBorderLight, height: 20),
-              _InfoRow(icon: Icons.phone_rounded, label: 'Phone', value: '+91 $phone'),
-              const Divider(color: AppColors.vBorderLight, height: 20),
-              _InfoRow(icon: Icons.shield_rounded, label: 'Role', value: 'Buyer'),
+              _SettingTile(
+                icon: Icons.shield_outlined,
+                title: 'Privacy Policy',
+                subtitle: 'Data usage & location policies',
+                onTap: () => Navigator.pushNamed(context, AppRoutes.privacyPolicy),
+              ),
+              const Divider(height: 1, color: AppColorPalette.neutral200),
+              const _SettingTile(
+                icon: Icons.info_outline_rounded,
+                title: 'Vipto Customer App',
+                subtitle: 'Version 1.0.0 (Production Build)',
+                onTap: null,
+              ),
             ],
           ),
         ),
 
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.xxl),
 
-        // App info card
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.vBorderLight, width: 0.5),
-          ),
-              child: Column(
-                children: [
-                _InfoRow(icon: Icons.info_rounded, label: 'Version', value: '1.0.0'),
-                const Divider(color: AppColors.vBorderLight, height: 20),
-                _InfoRow(icon: Icons.store_rounded, label: 'App', value: 'Vipto Customer'),
-                const Divider(color: AppColors.vBorderLight, height: 20),
-                // Privacy Policy link
-                InkWell(
-                  onTap: () => Navigator.pushNamed(context, AppRoutes.privacyPolicy),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(
-                      children: const [
-                        Icon(Icons.privacy_tip_rounded, size: 14, color: AppColors.vSub),
-                        SizedBox(width: 10),
-                        Text('Privacy Policy', style: TextStyle(fontSize: 13, color: AppColors.vSub)),
-                        Spacer(),
-                        Icon(Icons.arrow_forward_ios, size: 12, color: AppColors.vSub),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-        ),
-
-        const SizedBox(height: 24),
-
+        // Sign Out Button
         SizedBox(
           width: double.infinity,
           child: OutlinedButton.icon(
             onPressed: onLogout,
-            icon: const Icon(Icons.logout_rounded, size: 16, color: AppColors.vRed),
-            label: const Text('Sign Out',
-                style: TextStyle(color: AppColors.vRed, fontWeight: FontWeight.w600)),
+            icon: const Icon(
+              Icons.logout_rounded,
+              size: 18,
+              color: AppColorPalette.error500,
+            ),
+            label: Text(
+              'Sign Out',
+              style: AppTypography.labelLarge.copyWith(
+                color: AppColorPalette.error500,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: AppColors.vRed, width: 1),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              side: const BorderSide(
+                color: AppColorPalette.error200,
+                width: 1.2,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
           ),
         ),
-        const SizedBox(height: 80),
+        const SizedBox(height: AppSpacing.mega),
       ],
     );
   }
 }
 
-class _InfoRow extends StatelessWidget {
+class _SettingTile extends StatelessWidget {
   final IconData icon;
-  final String label;
-  final String value;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
 
-  const _InfoRow({required this.icon, required this.label, required this.value});
+  const _SettingTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 14, color: AppColors.vSub),
-        const SizedBox(width: 10),
-        Text(label, style: const TextStyle(fontSize: 12, color: AppColors.vSub)),
-        const Spacer(),
-        Text(value,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.vText)),
-      ],
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.md,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: AppColorPalette.neutral100,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                child: Icon(
+                  icon,
+                  size: 20,
+                  color: AppColorPalette.primary500,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: AppTypography.labelLarge.copyWith(
+                        color: AppColorPalette.textPrimary,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: AppTypography.caption.copyWith(
+                        color: AppColorPalette.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (onTap != null)
+                const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 14,
+                  color: AppColorPalette.textTertiary,
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -270,33 +513,42 @@ class _GuestProfile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        const SizedBox(height: 40),
+        const SizedBox(height: AppSpacing.xl),
         EmptyState(
           icon: Icons.person_outline_rounded,
-          title: 'You\'re browsing as guest',
-          subtitle: 'Sign in to track requests and see your activity.',
-          buttonLabel: 'Sign In',
+          title: 'Guest Browsing Mode',
+          subtitle:
+              'Sign in to track real-time stock confirmations from stores, manage inquiries, and access full customer features.',
+          buttonLabel: 'Sign In / Register',
           onButton: onLogin,
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: AppSpacing.xl),
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.vBorderLight, width: 0.5),
+            color: AppColorPalette.surface,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: AppColorPalette.neutral200),
           ),
-          child: const Column(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('About Vipto',
-                  style: TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.vText)),
-              SizedBox(height: 8),
               Text(
-                'Vipto helps you discover products at nearby local stores. Browse without logging in, and sign in only when you want to check availability.',
-                style: TextStyle(fontSize: 12, color: AppColors.vSub, height: 1.6),
+                'About Vipto Concept',
+                style: AppTypography.title.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Search online, confirm real-time stock availability with physical neighborhood stores, and purchase directly offline without waiting for delivery.',
+                style: AppTypography.body.copyWith(
+                  color: AppColorPalette.textSecondary,
+                  fontSize: 13,
+                  height: 1.5,
+                ),
               ),
             ],
           ),

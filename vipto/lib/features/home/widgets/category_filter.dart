@@ -1,38 +1,74 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/theme/tokens.dart';
-import 'home_motion.dart';
 
-/// Category metadata used by the home feed filter chips.
+/// Category metadata with real photography URLs matching vipto_home_v3.html.
 class CategoryItem {
   final String label;
   final IconData icon;
+  final String photoUrl;
 
-  const CategoryItem({required this.label, required this.icon});
+  const CategoryItem({
+    required this.label,
+    required this.icon,
+    this.photoUrl = '',
+  });
 }
 
-/// Default categories shown on the home discovery feed.
+/// Category items matching vipto_home_v3.html reference.
+/// NOTE: Replace placeholder seeded URLs with actual backend assets when CDN is connected.
 const List<CategoryItem> kHomeCategories = [
-  CategoryItem(label: 'All', icon: Icons.apps_rounded),
-  CategoryItem(label: 'Electronics', icon: Icons.devices_rounded),
-  CategoryItem(label: 'Clothing', icon: Icons.checkroom_rounded),
-  CategoryItem(label: 'Grocery', icon: Icons.shopping_basket_rounded),
-  CategoryItem(label: 'Furniture', icon: Icons.chair_rounded),
-  CategoryItem(label: 'Mobile', icon: Icons.smartphone_rounded),
-  CategoryItem(label: 'Other', icon: Icons.category_rounded),
+  CategoryItem(
+    label: 'All',
+    icon: Icons.grid_view_rounded,
+    photoUrl: '', // 'All' uses plain icon on navy
+  ),
+  CategoryItem(
+    label: 'Electronics',
+    icon: Icons.devices_rounded,
+    // Real asset placeholder seed - swap with cloud storage category thumbnail
+    photoUrl: 'https://picsum.photos/seed/vipto-electronics/80/80',
+  ),
+  CategoryItem(
+    label: 'Fashion',
+    icon: Icons.checkroom_rounded,
+    // Real asset placeholder seed - swap with cloud storage category thumbnail
+    photoUrl: 'https://picsum.photos/seed/vipto-fashion/80/80',
+  ),
+  CategoryItem(
+    label: 'Grocery',
+    icon: Icons.shopping_basket_rounded,
+    // Real asset placeholder seed - swap with cloud storage category thumbnail
+    photoUrl: 'https://picsum.photos/seed/vipto-grocery/80/80',
+  ),
+  CategoryItem(
+    label: 'Home',
+    icon: Icons.chair_rounded,
+    // Real asset placeholder seed - swap with cloud storage category thumbnail
+    photoUrl: 'https://picsum.photos/seed/vipto-home/80/80',
+  ),
+  CategoryItem(
+    label: 'Beauty',
+    icon: Icons.auto_awesome_rounded,
+    // Real asset placeholder seed - swap with cloud storage category thumbnail
+    photoUrl: 'https://picsum.photos/seed/vipto-beauty/80/80',
+  ),
 ];
 
-IconData categoryIconFor(String label) {
-  return kHomeCategories
-      .firstWhere(
-        (item) => item.label.toLowerCase() == label.toLowerCase(),
-        orElse: () => kHomeCategories.last,
-      )
-      .icon;
+CategoryItem categoryItemFor(String label) {
+  return kHomeCategories.firstWhere(
+    (item) => item.label.toLowerCase() == label.toLowerCase(),
+    orElse: () => CategoryItem(
+      label: label,
+      icon: Icons.category_rounded,
+      photoUrl: 'https://picsum.photos/seed/vipto-${label.toLowerCase()}/80/80',
+    ),
+  );
 }
 
-/// Horizontal scrollable category filter with animated chips.
+/// Horizontal scrollable category filter matching vipto_home_v3.html cat-row.
 class CategoryFilter extends StatelessWidget {
   final List<String> categories;
   final String selected;
@@ -48,22 +84,23 @@ class CategoryFilter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 52,
+      height: 46,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.zero,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
         itemCount: categories.length,
-        separatorBuilder: (_, index) => const SizedBox(width: AppSpacing.sm),
+        separatorBuilder: (context, index) => const SizedBox(width: 10),
         itemBuilder: (_, index) {
           final category = categories[index];
-          return _CategoryChip(
-            label: category,
-            icon: categoryIconFor(category),
-            isSelected: category == selected,
-            index: index,
+          final item = categoryItemFor(category);
+          final isSelected = category.toLowerCase() == selected.toLowerCase();
+
+          return _CategoryPill(
+            item: item,
+            isSelected: isSelected,
             onTap: () {
-              HapticFeedback.lightImpact();
+              HapticFeedback.selectionClick();
               onSelected(category);
             },
           );
@@ -73,254 +110,107 @@ class CategoryFilter extends StatelessWidget {
   }
 }
 
-class _CategoryChip extends StatefulWidget {
-  final String label;
-  final IconData icon;
+class _CategoryPill extends StatefulWidget {
+  final CategoryItem item;
   final bool isSelected;
   final VoidCallback onTap;
-  final int index;
 
-  const _CategoryChip({
-    required this.label,
-    required this.icon,
+  const _CategoryPill({
+    required this.item,
     required this.isSelected,
     required this.onTap,
-    required this.index,
   });
 
   @override
-  State<_CategoryChip> createState() => _CategoryChipState();
+  State<_CategoryPill> createState() => _CategoryPillState();
 }
 
-class _CategoryChipState extends State<_CategoryChip>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _scaleAnimation;
+class _CategoryPillState extends State<_CategoryPill> {
   bool _isPressed = false;
-  bool _isHovered = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      duration: AppAnimations.normal,
-      vsync: this,
-      value: widget.isSelected ? 1 : 0,
-    );
-    _scaleAnimation = Tween<double>(
-      begin: 1,
-      end: 1.045,
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutBack));
-  }
-
-  @override
-  void didUpdateWidget(_CategoryChip oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.isSelected != oldWidget.isSelected) {
-      if (widget.isSelected) {
-        _controller.forward();
-      } else {
-        _controller.reverse();
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
-    final accent = _categoryAccent(widget.label);
-    final active = widget.isSelected;
-    final interactiveScale = _isPressed ? 0.97 : (_isHovered ? 1.02 : 1.0);
+    final item = widget.item;
+    final isSelected = widget.isSelected;
+    final isAll = item.label.toLowerCase() == 'all';
 
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 260 + (widget.index * 28)),
-      curve: HomeMotion.entrance,
-      builder: (context, value, child) {
-        return Opacity(
-          opacity: value,
-          child: Transform.translate(
-            offset: Offset(0, (1 - value) * 8),
-            child: child,
-          ),
-        );
-      },
-      child: MouseRegion(
-        onEnter: (_) => setState(() => _isHovered = true),
-        onExit: (_) => setState(() => _isHovered = false),
-        child: AnimatedScale(
-          scale: interactiveScale,
-          duration: const Duration(milliseconds: 170),
-          curve: HomeMotion.press,
-          child: ScaleTransition(
-            scale: _scaleAnimation,
-            child: Semantics(
-            button: true,
-            selected: active,
-            label: '${widget.label} category',
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: widget.onTap,
-                onTapDown: (_) => setState(() => _isPressed = true),
-                onTapUp: (_) => setState(() => _isPressed = false),
-                onTapCancel: () => setState(() => _isPressed = false),
-                borderRadius: BorderRadius.circular(AppRadius.full),
-                child: AnimatedContainer(
-                  duration: AppAnimations.normal,
-                  curve: HomeMotion.emphasized,
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.sm,
-                    AppSpacing.xs,
-                    AppSpacing.lg,
-                    AppSpacing.xs,
-                  ),
-                  decoration: BoxDecoration(
-                    gradient: active
-                        ? LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              accent,
-                              Color.lerp(
-                                    accent,
-                                    AppColorPalette.primaryDark,
-                                    0.35,
-                                  ) ??
-                                  accent,
-                            ],
-                          )
-                        : null,
-                    color: active ? null : AppColorPalette.surface,
-                    borderRadius: BorderRadius.circular(AppRadius.full),
-                    border: Border.all(
-                      color: active
-                          ? Colors.white.withValues(alpha: 0.12)
-                          : (_isHovered
-                                ? AppColorPalette.primary100
-                                : AppColorPalette.neutral200),
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _isPressed = true),
+      onTapUp: (_) => setState(() => _isPressed = false),
+      onTapCancel: () => setState(() => _isPressed = false),
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: _isPressed ? 0.94 : 1.0,
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOutCubic,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          padding: const EdgeInsets.fromLTRB(8, 5, 14, 5),
+          decoration: BoxDecoration(
+            color: isSelected ? AppColorPalette.navy800 : AppColorPalette.surface,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(
+              color: isSelected ? AppColorPalette.navy800 : AppColorPalette.line,
+            ),
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: AppColorPalette.navy800.withValues(alpha: 0.35),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
+                      spreadRadius: -4,
                     ),
-                    boxShadow: active
-                        ? [
-                            BoxShadow(
-                              color: accent.withValues(alpha: 0.24),
-                              blurRadius: 18,
-                              offset: const Offset(0, 8),
-                            ),
-                          ]
-                        : (_isHovered ? AppShadows.level1 : AppShadows.none),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AnimatedContainer(
-                        duration: AppAnimations.fast,
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: active
-                              ? AppColorPalette.textInverse.withValues(
-                                  alpha: 0.18,
-                                )
-                              : _categoryTint(accent),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: active
-                                ? AppColorPalette.textInverse.withValues(
-                                    alpha: 0.22,
-                                  )
-                                : accent.withValues(alpha: 0.12),
-                          ),
+                  ]
+                : AppShadows.none,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Thumbnail / Icon (26x26 circular)
+              Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isSelected
+                      ? AppColorPalette.surface.withValues(alpha: 0.18)
+                      : (isAll ? AppColorPalette.navy800 : AppColorPalette.canvas),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: isAll || item.photoUrl.isEmpty
+                    ? Icon(
+                        item.icon,
+                        size: 14,
+                        color: isSelected || isAll ? Colors.white : AppColorPalette.inkSoft,
+                      )
+                    : CachedNetworkImage(
+                        imageUrl: item.photoUrl,
+                        fit: BoxFit.cover,
+                        placeholder: (context, url) => Container(
+                          color: AppColorPalette.neutral100,
+                          child: const Icon(Icons.photo, size: 12, color: AppColorPalette.inkSoft),
                         ),
-                        child: Icon(
-                          widget.icon,
-                          size: 17,
-                          color: active
-                              ? AppColorPalette.textInverse
-                              : Color.lerp(
-                                      accent,
-                                      AppColorPalette.primaryDark,
-                                      0.16,
-                                    ) ??
-                                    accent,
+                        errorWidget: (context, url, error) => Icon(
+                          item.icon,
+                          size: 14,
+                          color: isSelected ? Colors.white : AppColorPalette.inkSoft,
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Text(
-                        widget.label,
-                        style: AppTypography.label.copyWith(
-                          color: active
-                              ? AppColorPalette.textInverse
-                              : AppColorPalette.textPrimary,
-                          fontWeight: active
-                              ? FontWeight.w800
-                              : FontWeight.w700,
-                        ),
-                      ),
-                      AnimatedSize(
-                        duration: const Duration(milliseconds: 190),
-                        curve: HomeMotion.emphasized,
-                        child: active
-                            ? Padding(
-                                padding: const EdgeInsets.only(
-                                  left: AppSpacing.sm,
-                                ),
-                                child: Container(
-                                  width: 6,
-                                  height: 6,
-                                  decoration: BoxDecoration(
-                                    color: AppColorPalette.textInverse,
-                                    shape: BoxShape.circle,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: AppColorPalette.textInverse
-                                            .withValues(alpha: 0.45),
-                                        blurRadius: 8,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                    ],
-                  ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                item.label,
+                style: AppTypography.labelLarge.copyWith(
+                  color: isSelected ? Colors.white : AppColorPalette.ink,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13.5,
                 ),
               ),
-              ),
-            ),
+            ],
           ),
         ),
       ),
     );
-  }
-
-  Color _categoryAccent(String label) {
-    switch (label.toLowerCase()) {
-      case 'electronics':
-        return const Color(0xFF2563EB);
-      case 'clothing':
-        return const Color(0xFFDB2777);
-      case 'grocery':
-        return const Color(0xFF10B981);
-      case 'furniture':
-        return const Color(0xFF7C3AED);
-      case 'mobile':
-        return const Color(0xFF0891B2);
-      case 'other':
-        return const Color(0xFF475569);
-      default:
-        return const Color(0xFF111827);
-    }
-  }
-
-  Color _categoryTint(Color accent) {
-    return Color.lerp(accent, AppColorPalette.surface, 0.9) ??
-        AppColorPalette.neutral50;
   }
 }

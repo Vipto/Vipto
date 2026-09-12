@@ -1,19 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../../core/routes/app_routes.dart';
 import '../../../core/theme/tokens.dart';
-import 'home_motion.dart';
 
-/// Premium discovery hero for the home feed.
+/// Premium discovery hero for the home feed matching vipto_home_v3.html.
 class HomeHeader extends StatefulWidget {
   final bool isRefreshing;
   final VoidCallback onRefresh;
   final String locationLabel;
+  final int totalProductCount;
+  final VoidCallback? onLocationTap;
+  final VoidCallback? onProfileTap;
 
   const HomeHeader({
     super.key,
     required this.isRefreshing,
     required this.onRefresh,
     required this.locationLabel,
+    this.totalProductCount = 36,
+    this.onLocationTap,
+    this.onProfileTap,
   });
 
   @override
@@ -22,453 +29,478 @@ class HomeHeader extends StatefulWidget {
 
 class _HomeHeaderState extends State<HomeHeader>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
+  late final AnimationController _pulseController;
+  bool _countFinished = false;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
+    _pulseController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 4200),
-    )..repeat(reverse: true);
+      duration: const Duration(milliseconds: 1800),
+    );
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _pulseController.dispose();
     super.dispose();
   }
 
-  String get _greeting {
-    final hour = DateTime.now().hour;
-    if (hour < 12) return 'Good morning';
-    if (hour < 17) return 'Good afternoon';
-    return 'Good evening';
+  void _onCountComplete() {
+    if (!mounted || _countFinished) return;
+    setState(() => _countFinished = true);
+    _pulseController.forward(from: 0.0);
   }
 
   @override
   Widget build(BuildContext context) {
     final topPadding = MediaQuery.of(context).padding.top;
+    final targetCount = widget.totalProductCount > 0 ? widget.totalProductCount : 36;
 
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(
-        bottom: Radius.circular(AppRadius.xxl),
+        bottom: Radius.circular(AppRadius.sheet),
       ),
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, _) {
-          return Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment(-1 + (_controller.value * 0.18), -1),
-                end: Alignment(1, 1 - (_controller.value * 0.16)),
-                colors: const [
-                  Color(0xFF071629),
-                  Color(0xFF123A73),
-                  Color(0xFF2563EB),
-                ],
+      child: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment(-0.8, -1.0),
+            end: Alignment(0.8, 1.0),
+            colors: [
+              AppColorPalette.navy900,
+              AppColorPalette.navy800,
+              AppColorPalette.navy700,
+            ],
+            stops: [0.0, 0.55, 1.0],
+          ),
+          boxShadow: AppShadows.level4,
+        ),
+        child: Stack(
+          children: [
+            // Radial mint glow in top right
+            Positioned(
+              top: -60,
+              right: -40,
+              child: IgnorePointer(
+                child: Container(
+                  width: 240,
+                  height: 240,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        AppColorPalette.mint.withValues(alpha: 0.16),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
               ),
-              boxShadow: AppShadows.level4,
             ),
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter: _HeroTexturePainter(progress: _controller.value),
-                  ),
-                ),
-                _BlurOrb(
-                  size: 168,
-                  top: topPadding - 58,
-                  right: -52 + (_controller.value * 12),
-                  color: const Color(0xFF60A5FA).withValues(alpha: 0.28),
-                ),
-                _BlurOrb(
-                  size: 132,
-                  bottom: -48,
-                  left: -36 - (_controller.value * 10),
-                  color: const Color(0xFF10B981).withValues(alpha: 0.16),
-                ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    topPadding + AppSpacing.md,
-                    AppSpacing.lg,
-                    AppSpacing.xxl,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            // Background subtle grid line overlay
+            Positioned.fill(
+              child: CustomPaint(
+                painter: _HeroGridPainter(),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                topPadding + AppSpacing.sm,
+                AppSpacing.xl,
+                AppSpacing.xxl,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 1. BRAND ROW
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
+                      // Brand Mark + Wordmark
                       Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const _BrandMark(),
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _greeting,
-                                  style: AppTypography.label.copyWith(
-                                    color: AppColorPalette.textInverse
-                                        .withValues(alpha: 0.72),
-                                  ),
-                                ),
-                                const SizedBox(height: AppSpacing.xs),
-                                Text(
-                                  'Discover products nearby',
-                                  style: AppTypography.h2.copyWith(
-                                    color: AppColorPalette.textInverse,
-                                    fontWeight: FontWeight.w900,
-                                    height: 1.08,
-                                  ),
-                                ),
-                              ],
+                          const _ViptoBrandMark(),
+                          const SizedBox(width: AppSpacing.sm),
+                          Text(
+                            'vipto',
+                            style: AppTypography.displayLarge.copyWith(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.4,
+                              color: AppColorPalette.textInverse,
                             ),
-                          ),
-                          _RefreshButton(
-                            isRefreshing: widget.isRefreshing,
-                            onRefresh: widget.onRefresh,
                           ),
                         ],
                       ),
-                      const SizedBox(height: AppSpacing.xl),
-                      Text(
-                        'Find what local stores have before you step out.',
-                        style: AppTypography.body.copyWith(
-                          color: AppColorPalette.textInverse.withValues(
-                            alpha: 0.82,
-                          ),
-                          height: 1.45,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      Wrap(
-                        spacing: AppSpacing.sm,
-                        runSpacing: AppSpacing.sm,
+                      // Action Icons
+                      Row(
                         children: [
-                          _LocationPill(label: widget.locationLabel),
-                          const _TrustPill(
-                            icon: Icons.verified_rounded,
-                            label: 'Verified stores',
+                          _HeroIconButton(
+                            icon: Icons.refresh_rounded,
+                            isRotating: widget.isRefreshing,
+                            onTap: () {
+                              HapticFeedback.lightImpact();
+                              widget.onRefresh();
+                            },
                           ),
-                          _LivePill(isRefreshing: widget.isRefreshing),
+                          const SizedBox(width: AppSpacing.sm),
+                          _HeroIconButton(
+                            icon: Icons.person_outline_rounded,
+                            onTap: () {
+                              HapticFeedback.lightImpact();
+                              if (widget.onProfileTap != null) {
+                                widget.onProfileTap!();
+                              }
+                            },
+                          ),
                         ],
                       ),
                     ],
                   ),
-                ),
-              ],
+
+                  const SizedBox(height: AppSpacing.lg),
+
+                  // 2. LOCATION ROW
+                  InkWell(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      if (widget.onLocationTap != null) {
+                        widget.onLocationTap!();
+                      } else {
+                        Navigator.pushNamed(context, AppRoutes.locationPermission);
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2.0),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.location_on_rounded,
+                            size: 16,
+                            color: AppColorPalette.mint,
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          Expanded(
+                            child: Text(
+                              widget.locationLabel.isNotEmpty
+                                  ? widget.locationLabel
+                                  : 'Delivering info to Koregaon Park, Pune',
+                              style: AppTypography.labelLarge.copyWith(
+                                color: AppColorPalette.textInverse,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Change',
+                                style: AppTypography.labelSmall.copyWith(
+                                  color: AppColorPalette.textInverse.withValues(alpha: 0.65),
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                size: 14,
+                                color: AppColorPalette.textInverse.withValues(alpha: 0.65),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: AppSpacing.lg),
+
+                  // 3. HERO HEADING & TAGLINE
+                  Text(
+                    'Find it nearby before you go.',
+                    style: AppTypography.h1.copyWith(
+                      color: AppColorPalette.textInverse,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      children: [
+                        Text(
+                          'Search online',
+                          style: AppTypography.label.copyWith(
+                            color: AppColorPalette.mint,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          '  ·  ',
+                          style: TextStyle(
+                            color: AppColorPalette.textInverse.withValues(alpha: 0.35),
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                        Text(
+                          'Confirm availability',
+                          style: AppTypography.label.copyWith(
+                            color: AppColorPalette.mint,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          '  ·  ',
+                          style: TextStyle(
+                            color: AppColorPalette.textInverse.withValues(alpha: 0.35),
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                        Text(
+                          'Buy offline',
+                          style: AppTypography.label.copyWith(
+                            color: AppColorPalette.mint,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: AppSpacing.lg),
+
+                  // 4. LIVE COUNT HEADLINE (Mono ~44px count-up)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      TweenAnimationBuilder<int>(
+                        tween: IntTween(begin: 0, end: targetCount),
+                        duration: const Duration(milliseconds: 700),
+                        curve: Curves.easeOut,
+                        onEnd: _onCountComplete,
+                        builder: (context, value, child) {
+                          return Text(
+                            '$value',
+                            style: AppTypography.monoHeroCounter.copyWith(
+                              color: AppColorPalette.mint,
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'products confirmed live near you',
+                                style: AppTypography.labelLarge.copyWith(
+                                  color: AppColorPalette.textInverse,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Row(
+                                children: [
+                                  AnimatedBuilder(
+                                    animation: _pulseController,
+                                    builder: (context, child) {
+                                      final pulseScale = _countFinished
+                                          ? 1.0 + (0.4 * (1.0 - _pulseController.value))
+                                          : 1.0;
+                                      return Container(
+                                        width: 6,
+                                        height: 6,
+                                        transform: Matrix4.diagonal3Values(
+                                          pulseScale,
+                                          pulseScale,
+                                          1.0,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColorPalette.mint,
+                                          shape: BoxShape.circle,
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: AppColorPalette.mint.withValues(
+                                                alpha: (1.0 - _pulseController.value).clamp(0.0, 0.6),
+                                              ),
+                                              blurRadius: 6,
+                                              spreadRadius: 2,
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      '142 stores reporting · updated moments ago',
+                                      style: AppTypography.captionSmall.copyWith(
+                                        color: AppColorPalette.textInverse.withValues(alpha: 0.60),
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 11.5,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: AppSpacing.lg),
+
+                  // 5. SLIM TRUST ROW (Verified only pill)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColorPalette.textInverse.withValues(alpha: 0.09),
+                      borderRadius: BorderRadius.circular(AppRadius.full),
+                      border: Border.all(
+                        color: AppColorPalette.textInverse.withValues(alpha: 0.14),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.verified_rounded,
+                          size: 13,
+                          color: AppColorPalette.mint,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Verified only',
+                          style: AppTypography.labelSmall.copyWith(
+                            color: AppColorPalette.textInverse.withValues(alpha: 0.85),
+                            fontWeight: FontWeight.w600,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          );
-        },
+          ],
+        ),
       ),
     );
   }
 }
 
-class _HeroTexturePainter extends CustomPainter {
-  final double progress;
-
-  const _HeroTexturePainter({required this.progress});
+class _ViptoBrandMark extends StatelessWidget {
+  const _ViptoBrandMark();
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final linePaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.055)
-      ..strokeWidth = 1;
-    final dotPaint = Paint()..color = Colors.white.withValues(alpha: 0.12);
-
-    for (double y = 24; y < size.height; y += 34) {
-      final offset = (progress * 18) % 18;
-      canvas.drawLine(
-        Offset(-20 + offset, y),
-        Offset(size.width + 20, y - 26),
-        linePaint,
-      );
-    }
-
-    final points = <Offset>[
-      Offset(size.width * 0.18, size.height * 0.32),
-      Offset(size.width * 0.48, size.height * 0.18),
-      Offset(size.width * 0.76, size.height * 0.44),
-      Offset(size.width * 0.34, size.height * 0.78),
-    ];
-
-    for (var i = 0; i < points.length; i++) {
-      final pulse = 1 + (progress * 2 + i * 0.4) % 1;
-      canvas.drawCircle(points[i], 2.2 * pulse, dotPaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _HeroTexturePainter oldDelegate) {
-    return oldDelegate.progress != progress;
+  Widget build(BuildContext context) {
+    return Container(
+      width: 28,
+      height: 28,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(7),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.25),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Image.asset(
+        'assets/images/vipto_logo.png',
+        width: 28,
+        height: 28,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.high,
+      ),
+    );
   }
 }
 
-class _BlurOrb extends StatelessWidget {
-  final double size;
-  final double? top;
-  final double? right;
-  final double? bottom;
-  final double? left;
-  final Color color;
+class _HeroIconButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool isRotating;
 
-  const _BlurOrb({
-    required this.size,
-    required this.color,
-    this.top,
-    this.right,
-    this.bottom,
-    this.left,
+  const _HeroIconButton({
+    required this.icon,
+    required this.onTap,
+    this.isRotating = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Positioned(
-      top: top,
-      right: right,
-      bottom: bottom,
-      left: left,
-      child: IgnorePointer(
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: RadialGradient(
-              colors: [color, color.withValues(alpha: 0)],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BrandMark extends StatelessWidget {
-  const _BrandMark();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 46,
-      height: 46,
-      decoration: BoxDecoration(
-        color: AppColorPalette.surface.withValues(alpha: 0.96),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(
-          color: AppColorPalette.textInverse.withValues(alpha: 0.18),
-        ),
-        boxShadow: AppShadows.level3,
-      ),
-      alignment: Alignment.center,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Container(
-            width: 20,
-            height: 20,
-            decoration: BoxDecoration(
-              color: AppColorPalette.primary100,
-              borderRadius: BorderRadius.circular(AppRadius.xs),
-            ),
-          ),
-          Text(
-            'V',
-            style: AppTypography.h3.copyWith(
-              color: AppColorPalette.primaryDark,
-              fontWeight: FontWeight.w900,
-              height: 1,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RefreshButton extends StatelessWidget {
-  final bool isRefreshing;
-  final VoidCallback onRefresh;
-
-  const _RefreshButton({required this.isRefreshing, required this.onRefresh});
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Refresh products',
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: HomeMotion.emphasized,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.full),
+      child: Container(
+        width: 36,
+        height: 36,
         decoration: BoxDecoration(
-          color: AppColorPalette.textInverse.withValues(
-            alpha: isRefreshing ? 0.2 : 0.12,
-          ),
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          color: AppColorPalette.textInverse.withValues(alpha: 0.10),
+          shape: BoxShape.circle,
           border: Border.all(
-            color: AppColorPalette.textInverse.withValues(alpha: 0.16),
+            color: AppColorPalette.textInverse.withValues(alpha: 0.14),
           ),
         ),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          child: InkWell(
-            onTap: isRefreshing ? null : onRefresh,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            child: SizedBox(
-              width: 42,
-              height: 42,
-              child: AnimatedSwitcher(
-                duration: AppAnimations.fast,
-                switchInCurve: HomeMotion.entrance,
-                child: isRefreshing
-                    ? Padding(
-                        key: const ValueKey('loading'),
-                        padding: const EdgeInsets.all(AppSpacing.sm),
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColorPalette.textInverse.withValues(
-                            alpha: 0.9,
-                          ),
-                        ),
-                      )
-                    : TweenAnimationBuilder<double>(
-                        key: const ValueKey('refresh'),
-                        tween: Tween(begin: 0, end: 1),
-                        duration: const Duration(milliseconds: 520),
-                        curve: HomeMotion.entrance,
-                        builder: (context, value, child) {
-                          return Transform.rotate(
-                            angle: (1 - value) * -0.7,
-                            child: Transform.scale(scale: value, child: child),
-                          );
-                        },
-                        child: const Icon(
-                          Icons.refresh_rounded,
-                          color: AppColorPalette.textInverse,
-                          size: 20,
-                        ),
-                      ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TrustPill extends StatelessWidget {
-  final IconData icon;
-  final String label;
-
-  const _TrustPill({required this.icon, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: AppColorPalette.textInverse.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppRadius.full),
-        border: Border.all(
-          color: AppColorPalette.textInverse.withValues(alpha: 0.16),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: 14,
-            color: AppColorPalette.textInverse.withValues(alpha: 0.92),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          Text(
-            label,
-            style: AppTypography.labelSmall.copyWith(
-              color: AppColorPalette.textInverse.withValues(alpha: 0.92),
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LivePill extends StatelessWidget {
-  final bool isRefreshing;
-
-  const _LivePill({required this.isRefreshing});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: AppColorPalette.success500.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(AppRadius.full),
-        border: Border.all(
-          color: AppColorPalette.success100.withValues(alpha: 0.28),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AnimatedContainer(
-            duration: AppAnimations.fast,
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(
-              color: isRefreshing
-                  ? AppColorPalette.warning500
-                  : AppColorPalette.success500,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color:
-                      (isRefreshing
-                              ? AppColorPalette.warning500
-                              : AppColorPalette.success500)
-                          .withValues(alpha: 0.45),
-                  blurRadius: 10,
-                  spreadRadius: 1,
+        child: Center(
+          child: isRotating
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColorPalette.textInverse,
+                  ),
+                )
+              : Icon(
+                  icon,
+                  size: 16,
+                  color: AppColorPalette.textInverse,
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Text(
-            isRefreshing ? 'Updating nearby' : 'Live nearby',
-            style: AppTypography.labelSmall.copyWith(
-              color: AppColorPalette.textInverse.withValues(alpha: 0.94),
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _LocationPill extends StatelessWidget {
-  final String label;
+class _HeroGridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final linePaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.045)
+      ..strokeWidth = 1;
 
-  const _LocationPill({required this.label});
+    for (double y = 0; y < size.height; y += 26) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), linePaint);
+    }
+  }
 
   @override
-  Widget build(BuildContext context) {
-    return _TrustPill(icon: Icons.near_me_rounded, label: label);
-  }
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

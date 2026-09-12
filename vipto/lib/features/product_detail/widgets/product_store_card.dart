@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/tokens.dart';
@@ -15,6 +16,7 @@ class ProductStoreCard extends StatelessWidget {
   });
 
   Future<void> _callStore() async {
+    HapticFeedback.lightImpact();
     final phone = shop.phone.trim();
     if (phone.isEmpty) return;
 
@@ -30,7 +32,7 @@ class ProductStoreCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         color: AppColorPalette.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: AppColorPalette.neutral200),
         boxShadow: AppShadows.level1,
       ),
@@ -40,16 +42,16 @@ class ProductStoreCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 40,
-                height: 40,
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
                   color: AppColorPalette.primary50,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: const Icon(
                   Icons.storefront_rounded,
                   color: AppColorPalette.primary500,
-                  size: 20,
+                  size: 22,
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
@@ -57,17 +59,34 @@ class ProductStoreCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Store details',
-                      style: AppTypography.label.copyWith(
-                        color: AppColorPalette.textSecondary,
-                      ),
+                    Row(
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(
+                            color: AppColorPalette.success500,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Text(
+                          'Open Now · Walk-in Store',
+                          style: AppTypography.caption.copyWith(
+                            color: AppColorPalette.successDark,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
                     ),
+                    const SizedBox(height: 2),
                     Text(
                       shop.shopName,
                       style: AppTypography.title.copyWith(
                         color: AppColorPalette.textPrimary,
-                        fontSize: 16,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ],
@@ -86,23 +105,26 @@ class ProductStoreCard extends StatelessWidget {
           _StoreDetailRow(
             icon: Icons.category_rounded,
             label: 'Category',
-            value: shop.category.isEmpty ? 'General' : shop.category,
+            value: shop.category.isEmpty ? 'General Store' : shop.category,
           ),
           if (shop.phone.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.lg),
             Material(
               color: Colors.transparent,
               child: InkWell(
                 onTap: _callStore,
-                borderRadius: BorderRadius.circular(AppRadius.md),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
                 child: Ink(
                   decoration: BoxDecoration(
                     color: AppColorPalette.primary50,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
                     border: Border.all(color: AppColorPalette.primary100),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.md),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.md,
+                    ),
                     child: Row(
                       children: [
                         Container(
@@ -110,7 +132,7 @@ class ProductStoreCard extends StatelessWidget {
                           height: 36,
                           decoration: BoxDecoration(
                             color: AppColorPalette.surface,
-                            borderRadius: BorderRadius.circular(AppRadius.sm),
+                            borderRadius: BorderRadius.circular(AppRadius.xs),
                           ),
                           child: const Icon(
                             Icons.phone_in_talk_rounded,
@@ -124,15 +146,17 @@ class ProductStoreCard extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Call store',
-                                style: AppTypography.labelSmall.copyWith(
+                                'Call Store Directly',
+                                style: AppTypography.caption.copyWith(
                                   color: AppColorPalette.textSecondary,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
                               Text(
                                 shop.phone,
                                 style: AppTypography.labelLarge.copyWith(
-                                  color: AppColorPalette.primaryDark,
+                                  color: AppColorPalette.primary500,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ],
@@ -172,7 +196,7 @@ class _StoreDetailRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 18, color: AppColorPalette.textSecondary),
+        Icon(icon, size: 18, color: AppColorPalette.textTertiary),
         const SizedBox(width: AppSpacing.md),
         Expanded(
           child: Column(
@@ -180,15 +204,18 @@ class _StoreDetailRow extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: AppTypography.labelSmall.copyWith(
+                style: AppTypography.caption.copyWith(
                   color: AppColorPalette.textTertiary,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: AppSpacing.xs),
+              const SizedBox(height: 2),
               Text(
                 value,
                 style: AppTypography.body.copyWith(
                   color: AppColorPalette.textPrimary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ],
