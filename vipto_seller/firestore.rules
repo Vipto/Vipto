@@ -20,5 +20,108 @@ service cloud.firestore {
       allow delete: if resource.data.shopId is string
                     && resource.data.shopId != '';
     }
+
+    match /requests/{requestId} {
+      // Allow request creation only when all required fields are valid
+      allow create: if
+        request.resource.data.productId is string
+        && request.resource.data.productId != ''
+        && request.resource.data.shopId is string
+        && request.resource.data.shopId != ''
+        && request.resource.data.userId is string
+        && request.resource.data.userId != ''
+        && request.resource.data.buyerPhone is string
+        && request.resource.data.buyerPhone != ''
+        && request.resource.data.productName is string
+        && request.resource.data.productName != ''
+        && request.resource.data.shopName is string
+        && request.resource.data.shopName != ''
+        && request.resource.data.imageUrl is string
+        && request.resource.data.imageUrl != ''
+        && request.resource.data.createdAt is string
+        && request.resource.data.createdAt != ''
+        && request.resource.data.status == 'pending'
+        && request.resource.data.respondedAt == '';
+
+         // Allow seller response: pending -> confirmed/rejected
+      // Only status and respondedAt may be changed.
+      allow update: if
+        resource.data.status == 'pending'
+        && request.resource.data.status in ['confirmed', 'rejected']
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'respondedAt']);
+
+      // Allow seller to archive a confirmed request.
+      // Only sellerArchivedAt may be added or changed.
+      allow update: if
+        resource.data.status == 'confirmed'
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['sellerArchivedAt']);
+    }
+
+
+  match /users/{userId} {
+      // Seller profiles are publicly readable.
+      // Buyer documents remain protected because they contain sensitive data.
+      allow read: if resource.data.role == 'seller';
+
+      // Seller creation
+      allow create: if
+        request.resource.data.name is string
+        && request.resource.data.phone is string
+        && request.resource.data.phone != ''
+        && request.resource.data.role == 'seller'
+        && request.resource.data.category is string
+        && request.resource.data.address is string
+        && request.resource.data.createdAt is string
+        && request.resource.data.createdAt != ''
+        && request.resource.data.location is map
+        && request.resource.data.location.lat is string
+        && request.resource.data.location.lng is string;
+      
+      // Buyer creation
+      allow create: if
+        request.resource.data.name is string
+        && request.resource.data.phone is string
+        && request.resource.data.phone != ''
+        && request.resource.data.role == 'buyer'
+        && request.resource.data.createdAt is string
+        && request.resource.data.createdAt != ''
+        && request.resource.data.location is map
+        && request.resource.data.location.lat is string
+        && request.resource.data.location.lng is string;
+
+      // Buyer updates: only name and location may change.
+      // phone, role, and createdAt remain immutable.
+      allow update: if
+        resource.data.role == 'buyer'
+        && request.resource.data.role == 'buyer'
+        && request.resource.data.phone == resource.data.phone
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['name', 'location'])
+        && request.resource.data.name is string
+        && request.resource.data.location is map
+        && request.resource.data.location.lat is string
+        && request.resource.data.location.lng is string;
+
+      // Seller updates: only name, category, address, and location may change.
+      allow update: if
+        resource.data.role == 'seller'
+        && request.resource.data.role == 'seller'
+        && request.resource.data.phone == resource.data.phone
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['name', 'category', 'address', 'location'])
+        && request.resource.data.name is string
+        && request.resource.data.category is string
+        && request.resource.data.address is string
+        && request.resource.data.location is map
+        && request.resource.data.location.lat is string
+        && request.resource.data.location.lng is string;
+
+      // User documents cannot be deleted by the client.
+      allow delete: if false;
+    }
   }
 }
