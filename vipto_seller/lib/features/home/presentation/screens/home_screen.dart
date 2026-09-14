@@ -9,11 +9,13 @@ import 'package:vipto_seller/features/upload/presentation/screens/product_detail
 class HomeScreen extends StatefulWidget {
   final String phone;
   final VoidCallback? onNavigateToProducts;
+  final VoidCallback? onNavigateToInquiries;
 
   const HomeScreen({
     super.key,
     required this.phone,
     this.onNavigateToProducts,
+    this.onNavigateToInquiries,
   });
 
   @override
@@ -188,6 +190,7 @@ class _HomeScreenState extends State<HomeScreen>
                         category: _storeCategory,
                         greeting: _getGreeting(),
                         pendingRequests: pendingRequests,
+                        onRequestsTap: widget.onNavigateToInquiries,
                       ),
                     ),
 
@@ -199,6 +202,7 @@ class _HomeScreenState extends State<HomeScreen>
                         reachCount: _reachCount,
                         pendingRequests: pendingRequests,
                         onProductsTap: widget.onNavigateToProducts,
+                        onRequestsTap: widget.onNavigateToInquiries,
                       ),
                     ),
 
@@ -368,12 +372,14 @@ class _HeroBanner extends StatelessWidget {
   final String category;
   final String greeting;
   final int pendingRequests;
+  final VoidCallback? onRequestsTap;
 
   const _HeroBanner({
     required this.storeName,
     required this.category,
     required this.greeting,
     required this.pendingRequests,
+    this.onRequestsTap,
   });
 
   @override
@@ -467,9 +473,12 @@ class _HeroBanner extends StatelessWidget {
         // Pending requests alert strip
         if (pendingRequests > 0)
           GestureDetector(
-            onTap: () {
-              // Navigate to requests tab — handled by parent nav
-            },
+            onTap: onRequestsTap != null
+                ? () {
+                    HapticFeedback.lightImpact();
+                    onRequestsTap!();
+                  }
+                : null,
             child: Container(
               margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               padding:
@@ -518,6 +527,7 @@ class _MetricsRow extends StatelessWidget {
   final String reachCount;
   final int pendingRequests;
   final VoidCallback? onProductsTap;
+  final VoidCallback? onRequestsTap;
 
   const _MetricsRow({
     required this.productCount,
@@ -525,6 +535,7 @@ class _MetricsRow extends StatelessWidget {
     required this.reachCount,
     required this.pendingRequests,
     this.onProductsTap,
+    this.onRequestsTap,
   });
 
   @override
@@ -552,13 +563,22 @@ class _MetricsRow extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: _MetricCard(
-              title: 'Requests',
-              value: requestCount,
-              accentColor: pendingRequests > 0
-                  ? const Color(0xFFF59E0B)
-                  : const Color(0xFF1E3A8A),
-              icon: Icons.inbox_rounded,
+            child: GestureDetector(
+              onTap: onRequestsTap != null
+                  ? () {
+                      HapticFeedback.lightImpact();
+                      onRequestsTap!();
+                    }
+                  : null,
+              behavior: HitTestBehavior.opaque,
+              child: _MetricCard(
+                title: 'Requests',
+                value: requestCount,
+                accentColor: pendingRequests > 0
+                    ? const Color(0xFFF59E0B)
+                    : const Color(0xFF1E3A8A),
+                icon: Icons.inbox_rounded,
+              ),
             ),
           ),
           const SizedBox(width: 10),

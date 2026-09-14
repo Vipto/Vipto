@@ -7,7 +7,7 @@ import 'package:vipto_seller/core/constants/app_constants.dart';
 
 import 'package:vipto_seller/features/home/presentation/screens/home_screen.dart';
 import 'package:vipto_seller/features/products/presentation/screens/products_screen.dart';
-import 'package:vipto_seller/features/requests/presentation/screens/requests_screen.dart';
+import 'package:vipto_seller/features/inquiries/presentation/screens/inquiries_screen.dart';
 import 'package:vipto_seller/features/profile/presentation/screens/profile_screen.dart';
 import 'package:vipto_seller/features/products/presentation/widgets/bottom_nav_dock.dart';
 
@@ -46,13 +46,14 @@ class _MainScaffoldState
       HomeScreen(
         phone: widget.phone,
         onNavigateToProducts: () => setState(() => _currentIndex = 1),
+        onNavigateToInquiries: () => setState(() => _currentIndex = 2),
       ),
 
       ProductsScreen(
         phone: widget.phone,
       ),
 
-     RequestsScreen(shopId: widget.phone),
+      InquiriesScreen(shopId: widget.phone),
 
       ProfileScreen(
         phone: widget.phone,
