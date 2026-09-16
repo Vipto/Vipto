@@ -22,6 +22,11 @@ service cloud.firestore {
     }
 
     match /requests/{requestId} {
+
+      // Reads are temporarily open; ownership restrictions
+      // will be added with Firebase Auth in the next phase.
+      allow read: if true;
+
       // Allow request creation only when all required fields are valid
       allow create: if
         request.resource.data.productId is string
@@ -61,9 +66,9 @@ service cloud.firestore {
 
 
   match /users/{userId} {
-      // Seller profiles are publicly readable.
-      // Buyer documents remain protected because they contain sensitive data.
-      allow read: if resource.data.role == 'seller';
+      // Reads are temporarily open; ownership/privacy restrictions
+      // will be added with Firebase Auth in the next phase.
+      allow read: if true;
 
       // Seller creation
       allow create: if

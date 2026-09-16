@@ -1154,20 +1154,25 @@ async function runTests() {
     };
   });
 
-  // 42. Blocked Read: Buyer profile
-  await test("42. Blocked Read: Buyer profile", async () => {
-    const res = await fetch(`${BASE_URL}/users/test-buyer-001`);
-    const body = await res.text();
+  // 42. Allowed Read: Buyer profile
+  await test("42. Allowed Read: Buyer profile", async () => {
+  const buyerId = "test-buyer-001";
 
-    return {
-      success: res.status === 403,
-      status: res.status,
-      message: res.status === 403
-        ? "Correctly blocked buyer profile read"
-        : "Buyer profile read was allowed",
-      body: res.status !== 403 ? body : null
-    };
+  const res = await fetch(`${BASE_URL}/users/${buyerId}`, {
+    method: 'GET'
   });
+
+  const body = await res.text();
+
+  return {
+    success: res.status === 200,
+    status: res.status,
+    message: res.status === 200
+      ? "Correctly allowed buyer profile read"
+      : "Buyer profile read was blocked",
+    body: res.status !== 200 ? body : null
+  };
+});
 
   // 43. Allowed Create: Valid seller user
   await test("43. Allowed Create: Valid seller user", async () => {
@@ -1497,6 +1502,24 @@ async function runTests() {
       body: res.status !== 403 ? body : null
     };
   });
+
+  // 54. Allowed Read: Request
+  await test("54. Allowed Read: Request", async () => {
+  const res = await fetch(`${BASE_URL}/requests/${validRequestId}`, {
+    method: 'GET'
+  });
+
+  const body = await res.text();
+
+  return {
+    success: res.status === 200,
+    status: res.status,
+    message: res.status === 200
+      ? "Correctly allowed request read"
+      : "Request read was blocked",
+    body: res.status !== 200 ? body : null
+  };
+});
 
   console.log("\n==================================================");
   console.log(`Summary: ${passed} PASSED, ${failed} FAILED`);
