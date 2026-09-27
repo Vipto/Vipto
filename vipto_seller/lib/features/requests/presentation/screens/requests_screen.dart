@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:vipto_seller/core/theme/app_theme.dart';
 import 'package:vipto_seller/core/widgets/vipto_widgets.dart';
 import 'package:vipto_seller/features/requests/domain/request_model.dart';
+import 'package:vipto_seller/features/requests/domain/mock_inquiries.dart';
 
 /// Lets a seller respond to buyer availability requests for their shop.
 class RequestsScreen extends StatefulWidget {
@@ -208,8 +209,43 @@ class _RequestsScreenState extends State<RequestsScreen>
         .toList();
   }
 
+  void _respondToDemoRequest(String id, RequestStatus status) {
+    if (_updatingRequestIds.contains(id)) return;
+    setState(() => _updatingRequestIds.add(id));
+    Future.delayed(const Duration(seconds: 1), () {
+      if (!mounted) return;
+      setState(() => _updatingRequestIds.remove(id));
+      ViptoSnackbar.show(
+        context,
+        message: 'Demo action only: Request updated locally.',
+        isSuccess: true,
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (useDemoInquiries) {
+      final pendingCount = sharedMockInquiries.where((i) => i.status == MockInquiryStatus.pending).length;
+      final confirmedCount = sharedMockInquiries.where((i) => i.status == MockInquiryStatus.confirmed).length;
+      final unavailableCount = sharedMockInquiries.where((i) => i.status == MockInquiryStatus.unavailable).length;
+      final counts = _RequestCounts(pending: pendingCount, confirmed: confirmedCount, unavailable: unavailableCount);
+      
+      return Scaffold(
+        backgroundColor: AppColors.vGray,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              _RequestsHeader(pendingCount: counts.pending),
+              _RequestTabs(controller: _tabController, counts: counts),
+              Expanded(child: _buildDemoBody()),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.vGray,
       body: SafeArea(
@@ -227,6 +263,71 @@ class _RequestsScreenState extends State<RequestsScreen>
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDemoBody() {
+    MockInquiryStatus requiredStatus;
+    switch (_tabController.index) {
+      case 0:
+        requiredStatus = MockInquiryStatus.pending;
+        break;
+      case 1:
+        requiredStatus = MockInquiryStatus.confirmed;
+        break;
+      default:
+        requiredStatus = MockInquiryStatus.unavailable;
+        break;
+    }
+    
+    final filtered = sharedMockInquiries.where((inq) => inq.status == requiredStatus).toList();
+
+    if (filtered.isEmpty) {
+      return _EmptyRequestsState(tabIndex: _tabController.index);
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) => RefreshIndicator(
+        color: AppColors.vBlue,
+        onRefresh: () async {},
+        child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: constraints.maxWidth > 680 ? 640 : double.infinity,
+            ),
+            child: Column(
+              children: [
+                if (_tabController.index == 0)
+                  const _ResponseHint(),
+                ...filtered.map((inq) {
+                  final request = RequestModel(
+                    id: inq.id,
+                    productId: '',
+                    shopId: widget.shopId,
+                    productName: inq.productName,
+                    brand: '',
+                    buyerPhone: inq.customerName,
+                    timeAgo: inq.date,
+                    status: inq.status == MockInquiryStatus.pending 
+                        ? RequestStatus.pending 
+                        : (inq.status == MockInquiryStatus.confirmed ? RequestStatus.confirmed : RequestStatus.rejected),
+                    category: '',
+                  );
+                  return _RequestCard(
+                    request: request,
+                    isUpdating: _updatingRequestIds.contains(request.id),
+                    onConfirm: () => _respondToDemoRequest(inq.id, RequestStatus.confirmed),
+                    onReject: () => _respondToDemoRequest(inq.id, RequestStatus.rejected),
+                  );
+                }),
+              ],
+            ),
+          ),
+        ],
         ),
       ),
     );

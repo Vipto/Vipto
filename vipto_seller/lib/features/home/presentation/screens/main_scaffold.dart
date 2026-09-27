@@ -11,6 +11,7 @@ import 'package:vipto_seller/features/requests/presentation/screens/requests_scr
 import 'package:vipto_seller/features/profile/presentation/screens/profile_screen.dart';
 import 'package:vipto_seller/features/products/presentation/widgets/bottom_nav_dock.dart';
 import 'package:vipto_seller/features/home/presentation/widgets/recent_inquiries_card.dart';
+import 'package:vipto_seller/features/requests/domain/mock_inquiries.dart';
 
 class MainScaffold extends StatefulWidget {
   final String phone;

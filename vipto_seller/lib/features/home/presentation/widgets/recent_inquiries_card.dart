@@ -4,60 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:vipto_seller/features/requests/domain/request_model.dart';
 import 'package:vipto_seller/core/widgets/vipto_widgets.dart';
 
-const bool useDemoInquiries = true;
-
-// Added completed to support demo status locally
-enum DemoStatus { pending, confirmed, completed }
-
-class DemoRecord {
-  final String id;
-  final String customerName;
-  final String productName;
-  final String price;
-  final DemoStatus status;
-  final Color avatarColor;
-  final String avatarLetter;
-
-  const DemoRecord({
-    required this.id,
-    required this.customerName,
-    required this.productName,
-    required this.price,
-    required this.status,
-    required this.avatarColor,
-    required this.avatarLetter,
-  });
-}
-
-const List<DemoRecord> _demoRecords = [
-  DemoRecord(
-    id: '12345',
-    customerName: 'Lain Iwakura',
-    productName: 'NAVI Processor Board & Cable',
-    price: '₹899',
-    status: DemoStatus.pending,
-    avatarColor: Color(0xFFFFD1D1),
-    avatarLetter: 'L',
-  ),
-  DemoRecord(
-    id: '12344',
-    customerName: 'Kaiji Itou',
-    productName: 'Magnetic Dice & Tile Cup Set',
-    price: '₹1,299',
-    status: DemoStatus.confirmed,
-    avatarColor: Color(0xFFC7B9FF),
-    avatarLetter: 'K',
-  ),
-  DemoRecord(
-    id: '12343',
-    customerName: 'Avilio Bruno',
-    productName: 'Vintage Wool Overcoat (Charcoal)',
-    price: '₹2,499',
-    status: DemoStatus.completed,
-    avatarColor: Color(0xFFB5E3F0),
-    avatarLetter: 'A',
-  ),
-];
+import 'package:vipto_seller/features/requests/domain/mock_inquiries.dart';
 
 class RecentInquiriesCard extends StatefulWidget {
   final String shopId;
@@ -173,7 +120,7 @@ class _RecentInquiriesCardState extends State<RecentInquiriesCard> {
           const SizedBox(height: 16),
           if (useDemoInquiries)
             Column(
-              children: _demoRecords.map((record) {
+              children: sharedMockInquiries.take(3).map((record) {
                 return _DemoInquiryItem(
                   record: record,
                   isUpdating: _updatingRequestIds.contains(record.id),
@@ -239,7 +186,7 @@ class _RecentInquiriesCardState extends State<RecentInquiriesCard> {
 }
 
 class _DemoInquiryItem extends StatelessWidget {
-  final DemoRecord record;
+  final MockInquiry record;
   final bool isUpdating;
   final VoidCallback onConfirm;
 
@@ -255,18 +202,15 @@ class _DemoInquiryItem extends StatelessWidget {
     Color statusTextColor;
     String statusText;
 
-    if (record.id == '12345') {
-      // Pending
+    if (record.status == MockInquiryStatus.pending) {
       statusBgColor = const Color(0xFFFEF3C7);
       statusTextColor = const Color(0xFFB45309);
       statusText = 'Pending';
-    } else if (record.id == '12344') {
-      // Confirmed
+    } else if (record.status == MockInquiryStatus.confirmed) {
       statusBgColor = const Color(0xFFEAFBF5);
       statusTextColor = const Color(0xFF065F46);
       statusText = 'Confirmed';
     } else {
-      // Completed
       statusBgColor = const Color(0xFFE0E7FF);
       statusTextColor = const Color(0xFF3730A3);
       statusText = 'Completed';
@@ -291,7 +235,7 @@ class _DemoInquiryItem extends StatelessWidget {
               ),
               alignment: Alignment.center,
               child: Text(
-                record.avatarLetter,
+                record.initials,
                 style: GoogleFonts.inter(
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
