@@ -4,10 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:camera/camera.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:vipto_seller/core/theme/app_theme.dart';
 import 'package:vipto_seller/core/widgets/vipto_widgets.dart';
 import 'package:vipto_seller/core/services/cloudinary_service.dart';
-import 'package:vipto_seller/features/upload/presentation/screens/product_details_screen.dart';
 
 class UploadProductScreen extends StatefulWidget {
   final String phone;
@@ -38,7 +38,6 @@ class _UploadProductScreenState extends State<UploadProductScreen>
   final List<XFile> _capturedImages = [];
   int _selectedPreviewIndex = 0;
   bool _showingPreview = false;
-  bool _isUploading = false;
 
   final ImagePicker _imagePicker = ImagePicker();
 
@@ -272,50 +271,53 @@ class _UploadProductScreenState extends State<UploadProductScreen>
     });
   }
 
-  /// Confirms photos, uploads all to Cloudinary, and moves to details
-  Future<void> _confirmAndUpload() async {
-    if (_capturedImages.isEmpty || _isUploading) return;
+  /// Confirms photos and directly uploads with ZERO loading screen:
+  /// Pops back immediately to the Dashboard/Shelf so the seller is never blocked!
+  void _confirmAndUpload() {
+    if (_capturedImages.isEmpty) return;
 
-    setState(() => _isUploading = true);
+    final imagesToUpload = List<XFile>.from(_capturedImages);
+    final shopId = widget.phone;
 
-    try {
-      final shopId = widget.phone;
+    // 1. Immediately return to Dashboard / Shelf with zero waiting!
+    Navigator.pop(context);
 
-      // Upload all captured photos to Cloudinary in parallel
-      final uploadFutures = _capturedImages.map(
-        (img) => CloudinaryService.uploadImage(File(img.path)),
-      );
-      final imageUrls = await Future.wait(uploadFutures).timeout(
-        const Duration(seconds: 12),
-      );
+    ViptoSnackbar.show(
+      context,
+      message: 'Product photo uploaded directly! AI is enhancing it on your dashboard.',
+      isSuccess: true,
+    );
 
-      if (!mounted) return;
+    // 2. Perform upload and Firestore document creation in background
+    Future.microtask(() async {
+      try {
+        final uploadFutures = imagesToUpload.map(
+          (img) => CloudinaryService.uploadImage(File(img.path)),
+        );
+        final imageUrls = await Future.wait(uploadFutures);
+        final primaryUrl = imageUrls.isNotEmpty ? imageUrls.first : '';
 
-      setState(() => _isUploading = false);
-
-      // Smooth transition to ProductDetailsScreen
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => ProductDetailsScreen(
-            shopId: shopId,
-            imageUrl: imageUrls.isNotEmpty ? imageUrls.first : '',
-            imageUrls: imageUrls,
-            imageCount: imageUrls.length,
-          ),
-        ),
-      );
-    } catch (error, stackTrace) {
-      debugPrint('Product upload failed: $error\n$stackTrace');
-      if (!mounted) return;
-
-      setState(() => _isUploading = false);
-      ViptoSnackbar.show(
-        context,
-        message: 'Upload failed. Please check your connection and try again.',
-        isError: true,
-      );
-    }
+        await FirebaseFirestore.instance.collection('products').add({
+          "shopId": shopId,
+          "imageUrl": primaryUrl,
+          "imageUrls": imageUrls,
+          "name": "", // Unnamed initially, editable later
+          "category": "",
+          "price": "",
+          "description": "",
+          "quantity": 1,
+          "qty": 1,
+          "inStock": true,
+          "stockStatus": 'in_stock',
+          "imageCount": imageUrls.length.toString(),
+          "isAiEnhancing": true,
+          "status": "ai_enhancing",
+          "createdAt": DateTime.now().toIso8601String(),
+        });
+      } catch (error) {
+        debugPrint('Direct background upload failed: $error');
+      }
+    });
   }
 
   @override
@@ -817,9 +819,6 @@ class _UploadProductScreenState extends State<UploadProductScreen>
                 ],
               ),
             ),
-
-            // In-flight Cloudinary Upload Overlay
-            if (_isUploading) _buildUploadProgressOverlay(),
           ],
         ),
       ),
@@ -1073,12 +1072,12 @@ class _UploadProductScreenState extends State<UploadProductScreen>
                 const SizedBox(width: 10),
               ],
 
-              // Use Photos / Continue
+              // Upload Directly button
               Expanded(
                 flex: 5,
                 child: _ActionButton(
-                  label: count == 1 ? 'Use Photo' : 'Use ($count) Photos',
-                  icon: Icons.arrow_forward_rounded,
+                  label: count == 1 ? 'Upload Directly' : 'Upload ($count) Photos',
+                  icon: Icons.cloud_upload_rounded,
                   isPrimary: true,
                   onTap: _confirmAndUpload,
                 ),
@@ -1086,87 +1085,6 @@ class _UploadProductScreenState extends State<UploadProductScreen>
             ],
           ),
         ],
-      ),
-    );
-  }
-
-  // ─────────────────────────────────────────────────────────
-  // 3. STREAMLINED UPLOAD OVERLAY
-  // ─────────────────────────────────────────────────────────
-  Widget _buildUploadProgressOverlay() {
-    final count = _capturedImages.length;
-
-    return Container(
-      color: Colors.black.withValues(alpha: 0.78),
-      child: Center(
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 32),
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1E293B),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.12),
-              width: 1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.5),
-                blurRadius: 30,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 60,
-                height: 60,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1E3A8A).withValues(alpha: 0.3),
-                  shape: BoxShape.circle,
-                ),
-                child: const CircularProgressIndicator(
-                  color: Color(0xFF38BDF8),
-                  strokeWidth: 3.5,
-                ),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                count == 1
-                    ? 'Uploading Product Photo...'
-                    : 'Uploading $count Product Photos...',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontFamily: 'Nunito',
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Optimizing & securing images for buyers',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white60,
-                  fontSize: 12,
-                  fontFamily: 'DM Sans',
-                ),
-              ),
-              const SizedBox(height: 18),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(100),
-                child: const LinearProgressIndicator(
-                  backgroundColor: Color(0xFF334155),
-                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF38BDF8)),
-                  minHeight: 4,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

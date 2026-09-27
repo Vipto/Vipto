@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import 'package:vipto_seller/core/theme/app_theme.dart';
 import 'package:vipto_seller/core/constants/app_constants.dart';
+import 'package:vipto_seller/core/widgets/vipto_widgets.dart';
 import 'package:vipto_seller/features/upload/presentation/screens/product_details_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -203,6 +203,16 @@ class _HomeScreenState extends State<HomeScreen>
                         pendingRequests: pendingRequests,
                         onProductsTap: widget.onNavigateToProducts,
                         onRequestsTap: widget.onNavigateToInquiries,
+                      ),
+                    ),
+
+                    // ─── AI ENHANCING SECTION ───
+                    SliverToBoxAdapter(
+                      child: _AiEnhancingSection(
+                        shopId: widget.phone,
+                        products: productSnap.hasData
+                            ? productSnap.data!.docs
+                            : const [],
                       ),
                     ),
 
@@ -1584,6 +1594,338 @@ class _HomeScreenProductCarouselState
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
+// AI ENHANCING SECTION (DASHBOARD BANNER)
+// ─────────────────────────────────────────────
+class _AiEnhancingSection extends StatelessWidget {
+  final String shopId;
+  final List<QueryDocumentSnapshot> products;
+
+  const _AiEnhancingSection({
+    required this.shopId,
+    required this.products,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final enhancingDocs = products.where((d) {
+      final data = d.data() as Map<String, dynamic>? ?? {};
+      final isEnhancing = data['isAiEnhancing'] == true ||
+          data['status'] == 'ai_enhancing';
+      return isEnhancing;
+    }).toList();
+
+    if (enhancingDocs.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF2563EB), Color(0xFF7C3AED)],
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.auto_awesome_rounded,
+                  color: Colors.white,
+                  size: 15,
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                'AI ENHANCER ACTIVE',
+                style: TextStyle(
+                  fontFamily: 'DM Mono',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF1E3A8A),
+                  letterSpacing: 0.8,
+                ),
+              ),
+              const Spacer(),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF7C3AED).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(100),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF7C3AED),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      '${enhancingDocs.length} ${enhancingDocs.length == 1 ? 'item' : 'items'} processing',
+                      style: const TextStyle(
+                        fontFamily: 'DM Sans',
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF7C3AED),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ...enhancingDocs.map((doc) {
+            final data = doc.data() as Map<String, dynamic>? ?? {};
+            final docId = doc.id;
+            final rawName = data['name']?.toString() ?? '';
+            final name = rawName.isNotEmpty ? rawName : 'Direct Upload Item';
+            final price = data['price']?.toString() ?? '';
+            final category = data['category']?.toString() ?? '';
+            final rawUrls = data['imageUrls'];
+            List<String> imageUrls = [];
+            if (rawUrls is List) {
+              imageUrls = rawUrls
+                  .map((e) => e.toString())
+                  .where((e) => e.isNotEmpty)
+                  .toList();
+            }
+            final imageUrl = (imageUrls.isNotEmpty
+                    ? imageUrls.first
+                    : data['imageUrl']?.toString()) ??
+                '';
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFF0F172A),
+                    Color(0xFF1E1B4B),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: const Color(0xFF38BDF8).withValues(alpha: 0.35),
+                  width: 1.2,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF1E1B4B).withValues(alpha: 0.4),
+                    blurRadius: 14,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      // Thumbnail
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          width: 54,
+                          height: 54,
+                          color: const Color(0xFF1E293B),
+                          child: imageUrl.isNotEmpty
+                              ? Image.network(
+                                  imageUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      const Icon(
+                                    Icons.image_outlined,
+                                    color: Colors.white54,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.image_outlined,
+                                  color: Colors.white54,
+                                ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                fontFamily: 'Nunito',
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 3),
+                            const Text(
+                              'AI is analyzing photo & enhancing tags in background...',
+                              style: TextStyle(
+                                color: Color(0xFF94A3B8),
+                                fontSize: 11.5,
+                                fontFamily: 'DM Sans',
+                                height: 1.3,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  // Shimmer progress bar
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(100),
+                    child: const LinearProgressIndicator(
+                      minHeight: 3,
+                      color: Color(0xFF38BDF8),
+                      backgroundColor: Colors.white12,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      // Add Details & Price button
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ProductDetailsScreen(
+                                  shopId: shopId,
+                                  docId: docId,
+                                  imageUrl: imageUrl,
+                                  imageUrls: imageUrls,
+                                  initialName: rawName,
+                                  initialPrice: price,
+                                  initialCategory: category,
+                                  initialDescription:
+                                      data['description']?.toString() ?? '',
+                                  initialQuantity: int.tryParse(
+                                          data['quantity']?.toString() ??
+                                              data['qty']?.toString() ??
+                                              '') ??
+                                      1,
+                                  imageCount: imageUrls.isNotEmpty
+                                      ? imageUrls.length
+                                      : 1,
+                                ),
+                              ),
+                            );
+                          },
+                          icon: const Icon(
+                            Icons.edit_note_rounded,
+                            size: 17,
+                            color: Color(0xFF0F172A),
+                          ),
+                          label: const Text(
+                            'Add Details & Price',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontFamily: 'Nunito',
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF38BDF8),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      // Mark Ready quick action
+                      GestureDetector(
+                        onTap: () async {
+                          HapticFeedback.lightImpact();
+                          try {
+                            await FirebaseFirestore.instance
+                                .collection('products')
+                                .doc(docId)
+                                .update({
+                              'isAiEnhancing': false,
+                              'status': 'active',
+                            });
+                            if (context.mounted) {
+                              ViptoSnackbar.show(
+                                context,
+                                message: 'Product marked as ready!',
+                                isSuccess: true,
+                              );
+                            }
+                          } catch (e) {
+                            debugPrint('Failed to mark product ready: $e');
+                          }
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.2),
+                            ),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.check_circle_outline_rounded,
+                                size: 15,
+                                color: Color(0xFF34D399),
+                              ),
+                              SizedBox(width: 5),
+                              Text(
+                                'Mark Ready',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontFamily: 'Nunito',
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
       ),
     );
   }

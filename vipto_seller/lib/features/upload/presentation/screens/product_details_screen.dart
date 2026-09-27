@@ -1,9 +1,12 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'package:vipto_seller/core/theme/app_theme.dart';
 import 'package:vipto_seller/core/widgets/vipto_widgets.dart';
+import 'package:vipto_seller/core/services/cloudinary_service.dart';
 
 class ProductDetailsScreen extends StatefulWidget {
   final String shopId;
@@ -37,7 +40,7 @@ class ProductDetailsScreen extends StatefulWidget {
 
 class _ProductDetailsScreenState extends State<ProductDetailsScreen>
     with SingleTickerProviderStateMixin {
-  late final List<String> _imageUrls;
+  late List<String> _imageUrls;
   late final TextEditingController _nameController;
   late final TextEditingController _priceController;
   late final TextEditingController _quantityController;
@@ -46,6 +49,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
 
   String? _selectedCategory;
   bool _isSaving = false;
+  bool _isUploadingPhoto = false;
 
   late AnimationController _buttonCtrl;
 
@@ -69,9 +73,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
   @override
   void initState() {
     super.initState();
-    _imageUrls = widget.imageUrls.isNotEmpty
+    _imageUrls = List<String>.from(widget.imageUrls.isNotEmpty
         ? widget.imageUrls
-        : (widget.imageUrl.isNotEmpty ? [widget.imageUrl] : []);
+        : (widget.imageUrl.isNotEmpty ? [widget.imageUrl] : []));
     _nameController = TextEditingController(text: widget.initialName ?? '');
     _priceController = TextEditingController(text: widget.initialPrice ?? '');
     final initialQty = widget.initialQuantity ?? 1;
@@ -121,6 +125,184 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
     });
   }
 
+  Future<void> _pickAndAddPhoto(ImageSource source) async {
+    final picker = ImagePicker();
+    try {
+      if (source == ImageSource.gallery) {
+        final picked = await picker.pickMultiImage(imageQuality: 85);
+        if (picked.isEmpty) return;
+        setState(() => _isUploadingPhoto = true);
+        final uploadFutures = picked.map(
+          (img) => CloudinaryService.uploadImage(File(img.path)),
+        );
+        final urls = await Future.wait(uploadFutures);
+        if (mounted) {
+          setState(() {
+            _imageUrls.addAll(urls.where((u) => u.isNotEmpty));
+            _isUploadingPhoto = false;
+          });
+          ViptoSnackbar.show(
+            context,
+            message: '${urls.length} photo(s) added successfully!',
+            isSuccess: true,
+          );
+        }
+      } else {
+        final picked =
+            await picker.pickImage(source: ImageSource.camera, imageQuality: 85);
+        if (picked == null) return;
+        setState(() => _isUploadingPhoto = true);
+        final url = await CloudinaryService.uploadImage(File(picked.path));
+        if (mounted) {
+          setState(() {
+            if (url.isNotEmpty) _imageUrls.add(url);
+            _isUploadingPhoto = false;
+          });
+          ViptoSnackbar.show(
+            context,
+            message: 'Photo added successfully!',
+            isSuccess: true,
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isUploadingPhoto = false);
+        ViptoSnackbar.show(
+          context,
+          message: 'Failed to upload photo: $e',
+          isError: true,
+        );
+      }
+    }
+  }
+
+  void _showAddPhotoModal() {
+    HapticFeedback.lightImpact();
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFCBD5E1),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Add Product Photos',
+              style: TextStyle(
+                fontFamily: 'Nunito',
+                fontWeight: FontWeight.w800,
+                fontSize: 18,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Add more angles or details to attract buyers',
+              style: TextStyle(
+                fontFamily: 'DM Sans',
+                fontSize: 13,
+                color: Color(0xFF64748B),
+              ),
+            ),
+            const SizedBox(height: 16),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE0E7FF),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.camera_alt_rounded,
+                  color: Color(0xFF2A4FD6),
+                  size: 22,
+                ),
+              ),
+              title: const Text(
+                'Take Photo with Camera',
+                style: TextStyle(
+                  fontFamily: 'Nunito',
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+              subtitle: const Text(
+                'Snap a quick shot of the item',
+                style: TextStyle(
+                  fontFamily: 'DM Sans',
+                  fontSize: 12,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pickAndAddPhoto(ImageSource.camera);
+              },
+            ),
+            const SizedBox(height: 8),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE0E7FF),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.photo_library_rounded,
+                  color: Color(0xFF2A4FD6),
+                  size: 22,
+                ),
+              ),
+              title: const Text(
+                'Choose from Gallery',
+                style: TextStyle(
+                  fontFamily: 'Nunito',
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+              subtitle: const Text(
+                'Select single or multiple photos',
+                style: TextStyle(
+                  fontFamily: 'DM Sans',
+                  fontSize: 12,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pickAndAddPhoto(ImageSource.gallery);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _saveProduct() async {
     final name = _nameController.text.trim();
     final price = _priceController.text.trim();
@@ -162,7 +344,13 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
           "qty": quantity,
           "inStock": inStock,
           "stockStatus": stockStatus,
-          if (_imageUrls.isNotEmpty) "imageUrls": _imageUrls,
+          "isAiEnhancing": false,
+          "status": "active",
+          if (_imageUrls.isNotEmpty) ...{
+            "imageUrl": _imageUrls.first,
+            "imageUrls": _imageUrls,
+            "imageCount": _imageUrls.length.toString(),
+          },
           "updatedAt": DateTime.now().toIso8601String(),
         });
 
@@ -193,6 +381,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
           "qty": quantity,
           "inStock": inStock,
           "stockStatus": stockStatus,
+          "isAiEnhancing": false,
+          "status": "active",
           "imageCount": count.toString(),
           "createdAt": DateTime.now().toIso8601String(),
         });
@@ -333,7 +523,110 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen>
                     imageCount: _imageUrls.isNotEmpty
                         ? _imageUrls.length
                         : widget.imageCount,
+                    onAddPhoto: _showAddPhotoModal,
                   ),
+
+                  // ─── MULTI-PHOTO THUMBNAIL STRIP ───
+                  if (_imageUrls.length > 1) ...[
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 56,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: _imageUrls.length,
+                        separatorBuilder: (context, index) =>
+                            const SizedBox(width: 8),
+                        itemBuilder: (context, idx) {
+                          return Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.network(
+                                  _imageUrls[idx],
+                                  width: 56,
+                                  height: 56,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      Container(
+                                    width: 56,
+                                    height: 56,
+                                    color: const Color(0xFFCBD5E1),
+                                    child: const Icon(Icons.broken_image, size: 18),
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                top: -4,
+                                right: -4,
+                                child: GestureDetector(
+                                  onTap: () {
+                                    HapticFeedback.lightImpact();
+                                    if (_imageUrls.length > 1) {
+                                      setState(() {
+                                        _imageUrls.removeAt(idx);
+                                      });
+                                    } else {
+                                      ViptoSnackbar.show(
+                                        context,
+                                        message: 'At least one photo is required.',
+                                      );
+                                    }
+                                  },
+                                  child: Container(
+                                    width: 18,
+                                    height: 18,
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFFEF4444),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.close_rounded,
+                                      color: Colors.white,
+                                      size: 12,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+
+                  if (_isUploadingPhoto) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF1E3A8A).withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Row(
+                        children: [
+                          SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Color(0xFF1E3A8A),
+                            ),
+                          ),
+                          SizedBox(width: 10),
+                          Text(
+                            'Uploading new photo...',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontFamily: 'DM Sans',
+                              color: Color(0xFF1E3A8A),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
 
                   const SizedBox(height: 24),
 
@@ -907,11 +1200,13 @@ class _ImagePreviewCard extends StatefulWidget {
   final List<String> imageUrls;
   final String imageUrl;
   final int imageCount;
+  final VoidCallback? onAddPhoto;
 
   const _ImagePreviewCard({
     this.imageUrls = const [],
     required this.imageUrl,
     required this.imageCount,
+    this.onAddPhoto,
   });
 
   @override
@@ -1006,6 +1301,48 @@ class _ImagePreviewCardState extends State<_ImagePreviewCard> {
                     },
                   );
                 },
+              ),
+
+            // Top Right "+ Add Photo" button
+            if (widget.onAddPhoto != null)
+              Positioned(
+                top: 12,
+                right: 12,
+                child: GestureDetector(
+                  onTap: widget.onAddPhoto,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(100),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.25),
+                        width: 1,
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.add_a_photo_rounded,
+                          color: Colors.white,
+                          size: 13,
+                        ),
+                        SizedBox(width: 5),
+                        Text(
+                          'Add Photo',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontFamily: 'Nunito',
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
 
             // Bottom gradient overlay with count & status
