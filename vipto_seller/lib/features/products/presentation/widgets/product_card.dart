@@ -381,7 +381,7 @@ class ProductCard extends StatelessWidget {
 
     final priceStr = product.price.isNotEmpty
         ? (product.price.startsWith('₹') ? product.price : '₹${product.price}')
-        : '₹--';
+        : 'Set Price';
 
     return GestureDetector(
       onTap: () {
@@ -460,7 +460,7 @@ class ProductCard extends StatelessWidget {
                               ),
                       ),
 
-                      // Dynamic Stock Status Pill (Top Left)
+                      // Dynamic Stock Status / AI Enhancing Pill (Top Left)
                       Positioned(
                         top: 8,
                         left: 8,
@@ -470,20 +470,41 @@ class ProductCard extends StatelessWidget {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: statusBg,
+                            color: product.isAiEnhancing
+                                ? const Color(0xFF1E1B4B)
+                                : statusBg,
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                              color: statusBorder,
+                              color: product.isAiEnhancing
+                                  ? const Color(0xFF38BDF8)
+                                  : statusBorder,
                               width: 1.0,
                             ),
                           ),
-                          child: Text(
-                            statusLabel,
-                            style: GoogleFonts.spaceGrotesk(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
-                              color: statusText,
-                            ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (product.isAiEnhancing) ...[
+                                const Icon(
+                                  Icons.auto_awesome,
+                                  size: 10,
+                                  color: Color(0xFF38BDF8),
+                                ),
+                                const SizedBox(width: 3),
+                              ],
+                              Text(
+                                product.isAiEnhancing
+                                    ? 'AI Enhancing'
+                                    : statusLabel,
+                                style: GoogleFonts.spaceGrotesk(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: product.isAiEnhancing
+                                      ? const Color(0xFF38BDF8)
+                                      : statusText,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -545,11 +566,15 @@ class ProductCard extends StatelessWidget {
 
                 // ─── PRODUCT NAME (SPACE GROTESK BOLD) ───
                 Text(
-                  product.name.isNotEmpty ? product.name : 'Unnamed Product',
+                  product.name.isNotEmpty
+                      ? product.name
+                      : 'New Item (Tap to edit)',
                   style: GoogleFonts.spaceGrotesk(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF0B1B4A),
+                    color: product.name.isNotEmpty
+                        ? const Color(0xFF0B1B4A)
+                        : const Color(0xFF2563EB),
                     letterSpacing: -0.2,
                     height: 1.2,
                   ),

@@ -7,9 +7,10 @@ import 'package:vipto_seller/core/constants/app_constants.dart';
 
 import 'package:vipto_seller/features/home/presentation/screens/home_screen.dart';
 import 'package:vipto_seller/features/products/presentation/screens/products_screen.dart';
-import 'package:vipto_seller/features/requests/presentation/screens/requests_screen.dart';
+import 'package:vipto_seller/features/inquiries/presentation/screens/inquiries_screen.dart';
 import 'package:vipto_seller/features/profile/presentation/screens/profile_screen.dart';
 import 'package:vipto_seller/features/products/presentation/widgets/bottom_nav_dock.dart';
+import 'package:vipto_seller/features/home/presentation/widgets/recent_inquiries_card.dart';
 
 class MainScaffold extends StatefulWidget {
   final String phone;
@@ -46,13 +47,14 @@ class _MainScaffoldState
       HomeScreen(
         phone: widget.phone,
         onNavigateToProducts: () => setState(() => _currentIndex = 1),
+        onNavigateToInquiries: () => setState(() => _currentIndex = 2),
       ),
 
       ProductsScreen(
         phone: widget.phone,
       ),
 
-     RequestsScreen(shopId: widget.phone),
+      InquiriesScreen(shopId: widget.phone),
 
       ProfileScreen(
         phone: widget.phone,
@@ -110,22 +112,57 @@ class _MainScaffoldState
         children: _screens,
       ),
 
-      bottomNavigationBar: SellerBottomNavDock(
-        activeIndex: _toNavDockIndex(_currentIndex),
-        onTabTap: (dockIndex) {
-          setState(() {
-            _currentIndex = _fromNavDockIndex(dockIndex);
-          });
-        },
-        onCameraTap: () {
-          HapticFeedback.mediumImpact();
-          Navigator.pushNamed(
-            context,
-            AppRoutes.uploadStep1,
-            arguments: widget.phone,
-          );
-        },
-      ),
+      bottomNavigationBar: useDemoInquiries
+          ? SellerBottomNavDock(
+              activeIndex: _toNavDockIndex(_currentIndex),
+              hasPendingInquiries: true, // Demo data has one pending inquiry
+              onTabTap: (dockIndex) {
+                setState(() {
+                  _currentIndex = _fromNavDockIndex(dockIndex);
+                });
+              },
+              onCameraTap: () {
+                HapticFeedback.mediumImpact();
+                Navigator.pushNamed(
+                  context,
+                  AppRoutes.uploadStep1,
+                  arguments: widget.phone,
+                );
+              },
+            )
+          : StreamBuilder<QuerySnapshot>(
+              stream: FirebaseFirestore.instance
+                  .collection('requests')
+                  .where('shopId', isEqualTo: widget.phone)
+                  .snapshots(),
+              builder: (context, snapshot) {
+                bool hasPending = false;
+                if (snapshot.hasData) {
+                  hasPending = snapshot.data!.docs.any((doc) {
+                    final data = doc.data() as Map<String, dynamic>;
+                    return data['status'] == 'pending';
+                  });
+                }
+
+                return SellerBottomNavDock(
+                  activeIndex: _toNavDockIndex(_currentIndex),
+                  hasPendingInquiries: hasPending,
+                  onTabTap: (dockIndex) {
+                    setState(() {
+                      _currentIndex = _fromNavDockIndex(dockIndex);
+                    });
+                  },
+                  onCameraTap: () {
+                    HapticFeedback.mediumImpact();
+                    Navigator.pushNamed(
+                      context,
+                      AppRoutes.uploadStep1,
+                      arguments: widget.phone,
+                    );
+                  },
+                );
+              },
+            ),
     );
   }
 

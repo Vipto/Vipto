@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import 'package:vipto_seller/core/theme/app_theme.dart';
 import 'package:vipto_seller/core/constants/app_constants.dart';
 
 class ProfileScreen extends StatefulWidget {

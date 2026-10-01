@@ -6,12 +6,14 @@ class SellerBottomNavDock extends StatelessWidget {
   final int activeIndex;
   final ValueChanged<int>? onTabTap;
   final VoidCallback? onCameraTap;
+  final bool hasPendingInquiries;
 
   const SellerBottomNavDock({
     super.key,
     this.activeIndex = 3, // Default to Products
     this.onTabTap,
     this.onCameraTap,
+    this.hasPendingInquiries = false,
   });
 
   @override
@@ -57,10 +59,10 @@ class SellerBottomNavDock extends StatelessWidget {
           // 2. Inquiries
           _NavItem(
             icon: Icons.chat_bubble_outline_rounded,
-            activeIcon: Icons.chat_bubble_rounded,
+            activeIcon: Icons.chat_bubble_outline_rounded, // Keeps outlined style when active
             label: 'Inquiries',
             isActive: activeIndex == 1,
-            hasBadge: true,
+            hasBadge: hasPendingInquiries,
             onTap: () => onTabTap?.call(1),
           ),
 

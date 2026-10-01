@@ -10,6 +10,7 @@ class ProductModel {
   final int quantity;
   final bool inStock;
   final String stockStatus; // 'in_stock', 'low', 'sold_out'
+  final bool isAiEnhancing;
   final DateTime? createdAt;
 
   const ProductModel({
@@ -24,6 +25,7 @@ class ProductModel {
     this.quantity = 1,
     this.inStock = true,
     this.stockStatus = 'in_stock',
+    this.isAiEnhancing = false,
     this.createdAt,
   });
 
@@ -81,6 +83,9 @@ class ProductModel {
       }
     }
 
+    final bool aiEnhancing = map['isAiEnhancing'] == true ||
+        map['status'] == 'ai_enhancing';
+
     return ProductModel(
       id: docId,
       name: map['name']?.toString() ?? '',
@@ -93,6 +98,7 @@ class ProductModel {
       quantity: qty,
       inStock: isStock,
       stockStatus: status,
+      isAiEnhancing: aiEnhancing,
       createdAt: created,
     );
   }
@@ -109,6 +115,7 @@ class ProductModel {
       'quantity': quantity,
       'inStock': inStock,
       'stockStatus': stockStatus,
+      'isAiEnhancing': isAiEnhancing,
       if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
     };
   }
