@@ -20,9 +20,9 @@ _REMBG_SESSION = None
 _ACTIVE_MODEL_NAME = None
 
 
-def get_rembg_session(preferred_model: str = "isnet-general-use"):
+def get_rembg_session(preferred_model: str = "u2netp"):
     """
-    Loads and caches a persistent high-precision rembg ONNX session.
+    Loads and caches a persistent lightweight rembg ONNX session (<50MB RAM).
     """
     global _REMBG_SESSION, _ACTIVE_MODEL_NAME
     if _REMBG_SESSION is not None:
@@ -32,8 +32,8 @@ def get_rembg_session(preferred_model: str = "isnet-general-use"):
         import rembg
         candidate_models = [
             preferred_model,
-            "isnet-general-use",
             "u2netp",
+            "isnet-general-use",
             "u2net"
         ]
         seen = set()

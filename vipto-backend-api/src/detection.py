@@ -20,18 +20,18 @@ _AI_DETECTOR_WEIGHTS = None
 
 
 def _get_ai_detector():
-    """Loads and caches the pretrained PyTorch TorchVision object detector."""
+    """Loads and caches the ultra-lightweight TorchVision MobileNet object detector (<20MB)."""
     global _AI_DETECTOR_MODEL, _AI_DETECTOR_WEIGHTS
     if _AI_DETECTOR_MODEL is None:
         try:
             import torch
             import torchvision
-            logger.info("Initializing TorchVision Faster R-CNN detector...")
-            _AI_DETECTOR_WEIGHTS = torchvision.models.detection.FasterRCNN_ResNet50_FPN_V2_Weights.DEFAULT
-            _AI_DETECTOR_MODEL = torchvision.models.detection.fasterrcnn_resnet50_fpn_v2(weights=_AI_DETECTOR_WEIGHTS)
+            logger.info("Initializing lightweight MobileNet detector...")
+            _AI_DETECTOR_WEIGHTS = torchvision.models.detection.FasterRCNN_MobileNet_V3_Large_320_FPN_Weights.DEFAULT
+            _AI_DETECTOR_MODEL = torchvision.models.detection.fasterrcnn_mobilenet_v3_large_320_fpn(weights=_AI_DETECTOR_WEIGHTS)
             _AI_DETECTOR_MODEL.eval()
         except Exception as e:
-            logger.warning("TorchVision detector unavailable: %s", e)
+            logger.warning("MobileNet detector unavailable, using Euclidean Voronoi slicing: %s", e)
             _AI_DETECTOR_MODEL = False
     return _AI_DETECTOR_MODEL, _AI_DETECTOR_WEIGHTS
 

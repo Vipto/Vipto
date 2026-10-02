@@ -41,6 +41,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+import gc
+import threading
+
 pipeline = ViptoProductPipeline(
     target_size=(1000, 1000),
     padding_pct=0.10,
@@ -54,20 +57,20 @@ pipeline = ViptoProductPipeline(
     shadow_opacity=0.25,
     decontaminate_edges=True,
     min_product_area_pct=0.002,
-    matting_model="isnet-general-use",
-    max_workers=5
+    matting_model="u2netp",
+    max_workers=2
 )
 
-
-import threading
 
 @app.on_event("startup")
 def startup_warmup():
     def _warmup():
         try:
-            logger.info("Pre-warming AI models on startup...")
+            logger.info("Pre-warming lightweight AI models on startup...")
             from src.background_removal import get_rembg_session
-            get_rembg_session("isnet-general-use")
+            get_rembg_session("u2netp")
+            from src.detection import _get_ai_detector
+            _get_ai_detector()
             logger.info("AI models pre-warmed successfully!")
         except Exception as e:
             logger.warning("Startup pre-warmup warning: %s", e)
@@ -81,7 +84,7 @@ def health():
         "status": "healthy",
         "service": "vipto-backend-api",
         "version": "2.0.0",
-        "matting_model": "isnet-general-use"
+        "matting_model": "u2netp"
     }
 
 
@@ -163,6 +166,8 @@ async def upload_multi_product_endpoint(
             "technical_details": tech_meta,
             "created_in_firestore": doc_record.get("created_in_firestore", False)
         })
+
+    gc.collect()
 
     return JSONResponse(content={
         "status": "SUCCESS",
