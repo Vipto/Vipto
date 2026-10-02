@@ -115,7 +115,7 @@ class AiBackendService {
       onProgress?.call('AI Processing Studio Backgrounds...');
 
       // High timeout since multi-product vision processing + Cloudinary + Firestore takes time
-      final streamedResp = await request.send().timeout(const Duration(seconds: 120));
+      final streamedResp = await request.send().timeout(const Duration(seconds: 180));
       final resp = await http.Response.fromStream(streamedResp);
 
       if (resp.statusCode == 200) {

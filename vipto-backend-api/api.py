@@ -59,6 +59,22 @@ pipeline = ViptoProductPipeline(
 )
 
 
+import threading
+
+@app.on_event("startup")
+def startup_warmup():
+    def _warmup():
+        try:
+            logger.info("Pre-warming AI models on startup...")
+            from src.background_removal import get_rembg_session
+            get_rembg_session("isnet-general-use")
+            logger.info("AI models pre-warmed successfully!")
+        except Exception as e:
+            logger.warning("Startup pre-warmup warning: %s", e)
+
+    threading.Thread(target=_warmup, daemon=True).start()
+
+
 @app.get("/health")
 def health():
     return {
