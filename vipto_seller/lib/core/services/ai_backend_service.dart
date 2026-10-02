@@ -8,12 +8,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 class AiBackendService {
   static const String _prefBackendUrlKey = 'vipto_backend_api_url';
 
-  // Candidate URLs in priority order based on platform
+  // Candidate URLs in priority order based on environment
   static const List<String> _candidateUrls = [
-    'http://10.0.2.2:8000',     // Android Emulator
-    'http://192.168.1.6:8000',  // Local Wi-Fi Network (Physical Android Device)
-    'http://127.0.0.1:8000',    // Windows / Web / iOS simulator
-    'http://localhost:8000',    // Localhost fallback
+    'https://vipto-backend-api.onrender.com', // Production Cloud Backend on Render
+    'http://10.0.2.2:8000',                  // Android Emulator Localhost
+    'http://192.168.1.6:8000',               // Local Wi-Fi Network
+    'http://127.0.0.1:8000',                 // Desktop / Web Localhost
+    'http://localhost:8000',                 // Localhost fallback
   ];
 
   static String? _resolvedBaseUrl;
