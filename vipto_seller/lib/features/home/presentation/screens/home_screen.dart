@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:vipto_seller/core/constants/app_constants.dart';
 import 'package:vipto_seller/core/widgets/vipto_widgets.dart';
+import 'package:vipto_seller/core/services/seller_profile_service.dart';
+import 'package:vipto_seller/features/onboarding/presentation/widgets/onboarding_bottom_sheet.dart';
 import 'package:vipto_seller/features/home/presentation/widgets/home_header.dart';
 import 'package:vipto_seller/features/home/presentation/widgets/summary_metrics_grid.dart';
 import 'package:vipto_seller/features/home/presentation/widgets/store_demand_card.dart';
 import 'package:vipto_seller/features/home/presentation/widgets/recent_inquiries_card.dart';
+import 'package:vipto_seller/features/home/presentation/widgets/home_all_products_card.dart';
 import 'package:vipto_seller/features/upload/presentation/screens/product_details_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -30,7 +35,20 @@ class _HomeScreenState extends State<HomeScreen> {
   String _storeName = 'Your Store';
   String _productCount = '0';
   String _requestCount = '0';
-  String _reachCount = '10+';
+  String _reachCount = '0';
+
+  String get _effectivePhone {
+    if (widget.phone.trim().isNotEmpty &&
+        widget.phone.trim() != 'guest' &&
+        widget.phone.trim() != '+91') {
+      return widget.phone.trim();
+    }
+    final cached = SellerProfileService.currentProfile.phone.trim();
+    if (cached.isNotEmpty && cached != 'guest' && cached != '+91') {
+      return cached;
+    }
+    return '';
+  }
 
   @override
   void initState() {
@@ -38,39 +56,89 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadUser();
   }
 
+  @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.phone != widget.phone) {
+      _loadUser();
+    }
+  }
+
   Future<void> _loadUser() async {
     try {
-      final userSnapshot = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(widget.phone)
-          .get();
+      final profile = await SellerProfileService.getProfile();
+      final effectivePhone = _effectivePhone.isNotEmpty ? _effectivePhone : profile.phone;
 
-      if (!userSnapshot.exists) {
+      if (profile.storeName.isNotEmpty) {
+        _storeName = profile.storeName;
+      }
+
+      if (effectivePhone.isEmpty) {
         setState(() => _isLoading = false);
         return;
       }
 
-      final userData = userSnapshot.data() ?? {};
+      Map<String, dynamic> userData = {};
+      final userSnapshot = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(effectivePhone)
+          .get();
+
+      if (userSnapshot.exists) {
+        userData = userSnapshot.data() ?? {};
+        if (userData['name'] != null && userData['name'].toString().isNotEmpty) {
+          _storeName = userData['name'].toString();
+        }
+      }
 
       final products = await FirebaseFirestore.instance
           .collection('products')
-          .where('shopId', isEqualTo: widget.phone)
+          .where('shopId', isEqualTo: effectivePhone)
           .get();
 
       final requests = await FirebaseFirestore.instance
           .collection('requests')
-          .where('shopId', isEqualTo: widget.phone)
+          .where('shopId', isEqualTo: effectivePhone)
           .get();
 
-      setState(() {
-        _storeName = userData['name'] ?? 'Your Store';
-        _productCount = products.docs.length.toString();
-        _requestCount = requests.docs.length.toString();
-        _reachCount = '10+';
-        _isLoading = false;
-      });
+      // Reach Calculation: show 0 at start or if seller just logged in, after 12 hours show 10+
+      final prefs = await SharedPreferences.getInstance();
+      final loginKey = 'first_login_timestamp_$effectivePhone';
+      int? firstLoginEpoch = prefs.getInt(loginKey);
+
+      if (firstLoginEpoch == null) {
+        if (userData['createdAt'] != null) {
+          final raw = userData['createdAt'];
+          DateTime? parsed;
+          if (raw is Timestamp) {
+            parsed = raw.toDate();
+          } else if (raw is String) {
+            parsed = DateTime.tryParse(raw);
+          }
+          if (parsed != null) {
+            firstLoginEpoch = parsed.millisecondsSinceEpoch;
+          }
+        }
+        firstLoginEpoch ??= DateTime.now().millisecondsSinceEpoch;
+        await prefs.setInt(loginKey, firstLoginEpoch);
+      }
+
+      final firstLoginTime = DateTime.fromMillisecondsSinceEpoch(firstLoginEpoch);
+      final elapsedHours = DateTime.now().difference(firstLoginTime).inHours;
+      final calculatedReach = elapsedHours >= 12 ? '10+' : '0';
+
+      if (mounted) {
+        setState(() {
+          _productCount = products.docs.length.toString();
+          _requestCount = requests.docs.length.toString();
+          _reachCount = calculatedReach;
+          _isLoading = false;
+        });
+      }
     } catch (e) {
-      setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -88,6 +156,8 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
+    final activeShopPhone = _effectivePhone;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F6FA),
       body: SafeArea(
@@ -96,10 +166,12 @@ class _HomeScreenState extends State<HomeScreen> {
           color: const Color(0xFF2A4FD6),
           onRefresh: _loadUser,
           child: StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instance
-                .collection('products')
-                .where('shopId', isEqualTo: widget.phone)
-                .snapshots(),
+            stream: activeShopPhone.isNotEmpty
+                ? FirebaseFirestore.instance
+                    .collection('products')
+                    .where('shopId', isEqualTo: activeShopPhone)
+                    .snapshots()
+                : const Stream.empty(),
             builder: (context, productSnap) {
               final productCount = (productSnap.hasData
                       ? productSnap.data!.docs.length
@@ -107,58 +179,95 @@ class _HomeScreenState extends State<HomeScreen> {
                   .toString();
 
               return StreamBuilder<QuerySnapshot>(
-                stream: FirebaseFirestore.instance
-                    .collection('requests')
-                    .where('shopId', isEqualTo: widget.phone)
-                    .snapshots(),
-                builder: (context, requestSnap) {
-                  final requestCount = (requestSnap.hasData
-                          ? requestSnap.data!.docs.length
-                          : int.tryParse(_requestCount) ?? 0)
-                      .toString();
+                stream: activeShopPhone.isNotEmpty
+                    ? FirebaseFirestore.instance
+                        .collection('requests')
+                        .where('shopId', isEqualTo: activeShopPhone)
+                        .snapshots()
+                    : const Stream.empty(),
+            builder: (context, requestSnap) {
+              final requestCount = (requestSnap.hasData
+                      ? requestSnap.data!.docs.length
+                      : int.tryParse(_requestCount) ?? 0)
+                  .toString();
 
-                  return CustomScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    slivers: [
-                      SliverToBoxAdapter(
-                        child: HomeHeader(storeName: _storeName),
-                      ),
-                      // AI Enhancer Active Section on Dashboard
-                      SliverToBoxAdapter(
-                        child: _AiEnhancingSection(
-                          shopId: widget.phone,
-                          products: productSnap.hasData
-                              ? productSnap.data!.docs
-                              : const [],
-                        ),
-                      ),
-                      SliverToBoxAdapter(
-                        child: SummaryMetricsGrid(
-                          inquiriesCount: requestCount,
-                          activeShelfCount: productCount,
-                          reachCount: _reachCount,
-                        ),
-                      ),
-                      const SliverToBoxAdapter(
-                        child: StoreDemandCard(),
-                      ),
-                      const SliverToBoxAdapter(child: SizedBox(height: 16)),
-                      SliverToBoxAdapter(
-                        child: RecentInquiriesCard(
-                          shopId: widget.phone,
-                          onViewAll: widget.onNavigateToInquiries,
-                        ),
-                      ),
-                      const SliverToBoxAdapter(child: SizedBox(height: 100)),
-                    ],
-                  );
-                },
+              return CustomScrollView(
+                physics: const BouncingScrollPhysics(),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: HomeHeader(storeName: _storeName),
+                  ),
+                  // AI Enhancer Active Section on Dashboard
+                  SliverToBoxAdapter(
+                    child: _AiEnhancingSection(
+                      shopId: activeShopPhone,
+                      products: productSnap.hasData
+                          ? productSnap.data!.docs
+                          : const [],
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: SummaryMetricsGrid(
+                      inquiriesCount: requestCount,
+                      activeShelfCount: productCount,
+                      reachCount: _reachCount,
+                    ),
+                  ),
+                  const SliverToBoxAdapter(
+                    child: StoreDemandCard(),
+                  ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                  SliverToBoxAdapter(
+                    child: RecentInquiriesCard(
+                      shopId: activeShopPhone,
+                      onViewAll: widget.onNavigateToInquiries,
+                    ),
+                  ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                  SliverToBoxAdapter(
+                    child: HomeAllProductsCard(
+                      shopId: activeShopPhone,
+                      onViewAll: widget.onNavigateToProducts,
+                      onAddProduct: () async {
+                        HapticFeedback.lightImpact();
+                        final profile = await SellerProfileService.getProfile();
+                        final phone = activeShopPhone.isNotEmpty ? activeShopPhone : profile.phone;
+                        if (phone.isEmpty || phone == 'guest' || phone == '+91') {
+                          if (!context.mounted) return;
+                          await OnboardingBottomSheet.show(
+                            context,
+                            profile: profile,
+                            onComplete: (updatedProfile) {
+                              if (!context.mounted) return;
+                              _loadUser();
+                              Navigator.pushNamed(
+                                context,
+                                AppRoutes.uploadStep1,
+                                arguments: updatedProfile.phone,
+                              );
+                            },
+                          );
+                          return;
+                        }
+                        if (!context.mounted) return;
+                        Navigator.pushNamed(
+                          context,
+                          AppRoutes.uploadStep1,
+                          arguments: phone,
+                        );
+                      },
+                    ),
+                  ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 100)),
+                ],
               );
             },
-          ),
-        ),
+          );
+        },
       ),
-    );
+    ),
+  ),
+);
   }
 }
 

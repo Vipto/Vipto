@@ -4,165 +4,251 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'package:vipto_seller/core/theme/app_theme.dart';
 import 'package:vipto_seller/core/constants/app_constants.dart';
+import 'package:vipto_seller/core/services/seller_profile_service.dart';
+import 'package:vipto_seller/core/services/auth_storage.dart';
+import 'package:vipto_seller/features/onboarding/presentation/widgets/onboarding_bottom_sheet.dart';
 
 import 'package:vipto_seller/features/home/presentation/screens/home_screen.dart';
 import 'package:vipto_seller/features/products/presentation/screens/products_screen.dart';
 import 'package:vipto_seller/features/inquiries/presentation/screens/inquiries_screen.dart';
 import 'package:vipto_seller/features/profile/presentation/screens/profile_screen.dart';
 import 'package:vipto_seller/features/products/presentation/widgets/bottom_nav_dock.dart';
-import 'package:vipto_seller/features/home/presentation/widgets/recent_inquiries_card.dart';
 
 class MainScaffold extends StatefulWidget {
   final String phone;
-
   final int initialIndex;
 
   const MainScaffold({
     super.key,
     required this.phone,
-    this.initialIndex = 1, // Opens directly to Products (Active Shelf) matching the mockup!
+    this.initialIndex = 0, // Opens directly to Home Page by default
   });
 
   @override
-  State<MainScaffold> createState() =>
-      _MainScaffoldState();
+  State<MainScaffold> createState() => _MainScaffoldState();
 }
 
-class _MainScaffoldState
-    extends State<MainScaffold> {
+class _MainScaffoldState extends State<MainScaffold> {
   late int _currentIndex;
-
-  late final List<Widget> _screens;
-
-  String _storeName = 'For Business';
+  late String _currentPhone;
+  late List<Widget> _screens;
 
   @override
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
+    _currentPhone = widget.phone.trim();
+    _buildScreens();
+    _resolveStoredPhone();
+  }
 
-    _loadStoreName();
+  Future<void> _resolveStoredPhone() async {
+    if (_currentPhone.isEmpty || _currentPhone == 'guest' || _currentPhone == '+91') {
+      final profile = await SellerProfileService.getProfile();
+      if (profile.hasPhone && profile.phone != 'guest' && profile.phone != '+91') {
+        if (mounted) {
+          setState(() {
+            _currentPhone = profile.phone;
+            _buildScreens();
+          });
+        }
+        return;
+      }
 
+      final storedPhone = await AuthStorage.getPhone();
+      if (storedPhone != null &&
+          storedPhone.isNotEmpty &&
+          storedPhone != 'guest' &&
+          storedPhone != '+91') {
+        if (mounted) {
+          setState(() {
+            _currentPhone = storedPhone;
+            _buildScreens();
+          });
+        }
+      }
+    }
+  }
+
+  void _buildScreens() {
     _screens = [
       HomeScreen(
-        phone: widget.phone,
-        onNavigateToProducts: () => setState(() => _currentIndex = 1),
-        onNavigateToInquiries: () => setState(() => _currentIndex = 2),
+        phone: _currentPhone,
+        onNavigateToProducts: () async {
+          if (await _isUserLoggedIn()) {
+            setState(() => _currentIndex = 1);
+          } else {
+            _promptLoginOrOnboarding(targetIndex: 1);
+          }
+        },
+        onNavigateToInquiries: () async {
+          if (await _isUserLoggedIn()) {
+            setState(() => _currentIndex = 2);
+          } else {
+            _promptLoginOrOnboarding(targetIndex: 2);
+          }
+        },
       ),
-
       ProductsScreen(
-        phone: widget.phone,
+        phone: _currentPhone,
       ),
-
-      InquiriesScreen(shopId: widget.phone),
-
+      InquiriesScreen(shopId: _currentPhone),
       ProfileScreen(
-        phone: widget.phone,
+        phone: _currentPhone,
       ),
     ];
   }
 
-  Future<void> _loadStoreName() async {
-    try {
-      final doc =
-          await FirebaseFirestore.instance
-              .collection('users')
-              .doc(widget.phone)
-              .get();
-
-      if (!doc.exists) return;
-
-      final data = doc.data() ?? {};
-
-      setState(() {
-        _storeName =
-            data['name'] ??
-                'Your Store';
-      });
-    } catch (e) {
-      debugPrint(
-        'Store name load error: $e',
-      );
+  Future<bool> _isUserLoggedIn() async {
+    if (_currentPhone.isNotEmpty &&
+        _currentPhone != 'guest' &&
+        _currentPhone != '+91') {
+      return true;
     }
+    final profile = await SellerProfileService.getProfile();
+    if (profile.hasPhone && profile.phone != 'guest' && profile.phone != '+91') {
+      _currentPhone = profile.phone;
+      return true;
+    }
+    final storedPhone = await AuthStorage.getPhone();
+    if (storedPhone != null &&
+        storedPhone.isNotEmpty &&
+        storedPhone != 'guest' &&
+        storedPhone != '+91') {
+      _currentPhone = storedPhone;
+      return true;
+    }
+    return false;
+  }
+
+  Future<void> _promptLoginOrOnboarding({
+    int? targetIndex,
+    VoidCallback? onCompleteAction,
+  }) async {
+    HapticFeedback.lightImpact();
+    final profile = await SellerProfileService.getProfile();
+    if (!mounted) return;
+
+    final completed = await OnboardingBottomSheet.show(
+      context,
+      profile: profile,
+      onComplete: (updatedProfile) {
+        if (!mounted) return;
+        setState(() {
+          _currentPhone = updatedProfile.phone;
+          _buildScreens();
+          if (targetIndex != null) {
+            _currentIndex = targetIndex;
+          }
+        });
+        if (onCompleteAction != null) {
+          onCompleteAction();
+        }
+      },
+    );
+
+    if (completed && mounted) {
+      final updatedProfile =
+          await SellerProfileService.getProfile(forceRefresh: true);
+      setState(() {
+        _currentPhone = updatedProfile.phone;
+        _buildScreens();
+        if (targetIndex != null) {
+          _currentIndex = targetIndex;
+        }
+      });
+    }
+  }
+
+  void _handleTabTap(int dockIndex) async {
+    final targetScreenIndex = _fromNavDockIndex(dockIndex);
+
+    // Home is always public
+    if (targetScreenIndex == 0) {
+      setState(() => _currentIndex = 0);
+      return;
+    }
+
+    // Require login for other sections (Inquiries, Products, Store)
+    final loggedIn = await _isUserLoggedIn();
+    if (!loggedIn) {
+      _promptLoginOrOnboarding(targetIndex: targetScreenIndex);
+      return;
+    }
+
+    setState(() {
+      _currentIndex = targetScreenIndex;
+    });
+  }
+
+  void _handleCameraTap() async {
+    HapticFeedback.mediumImpact();
+    final loggedIn = await _isUserLoggedIn();
+    if (!loggedIn) {
+      _promptLoginOrOnboarding(
+        onCompleteAction: () {
+          Navigator.pushNamed(
+            context,
+            AppRoutes.uploadStep1,
+            arguments: _currentPhone,
+          );
+        },
+      );
+      return;
+    }
+
+    final profile = await SellerProfileService.getProfile();
+    final effectivePhone =
+        _currentPhone.isNotEmpty ? _currentPhone : profile.phone;
+
+    if (!mounted) return;
+    Navigator.pushNamed(
+      context,
+      AppRoutes.uploadStep1,
+      arguments: effectivePhone,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    SystemChrome
-        .setSystemUIOverlayStyle(
+    SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
-        statusBarColor:
-            AppColors.vBlue,
-        statusBarIconBrightness:
-            Brightness.light,
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark,
       ),
     );
 
     return Scaffold(
-      backgroundColor:
-          AppColors.vGray,
-
-      appBar:
-          _currentIndex == 0
-              ? _buildHomeAppBar()
-              : null,
-
+      backgroundColor: AppColors.vGray,
+      appBar: null,
       body: IndexedStack(
         index: _currentIndex,
         children: _screens,
       ),
+      bottomNavigationBar: StreamBuilder<QuerySnapshot>(
+        stream: _currentPhone.isNotEmpty && _currentPhone != 'guest' && _currentPhone != '+91'
+            ? FirebaseFirestore.instance
+                .collection('requests')
+                .where('shopId', isEqualTo: _currentPhone)
+                .snapshots()
+            : const Stream.empty(),
+        builder: (context, snapshot) {
+          bool hasPending = false;
+          if (snapshot.hasData) {
+            hasPending = snapshot.data!.docs.any((doc) {
+              final data = doc.data() as Map<String, dynamic>;
+              return data['status'] == 'pending';
+            });
+          }
 
-      bottomNavigationBar: useDemoInquiries
-          ? SellerBottomNavDock(
-              activeIndex: _toNavDockIndex(_currentIndex),
-              hasPendingInquiries: true, // Demo data has one pending inquiry
-              onTabTap: (dockIndex) {
-                setState(() {
-                  _currentIndex = _fromNavDockIndex(dockIndex);
-                });
-              },
-              onCameraTap: () {
-                HapticFeedback.mediumImpact();
-                Navigator.pushNamed(
-                  context,
-                  AppRoutes.uploadStep1,
-                  arguments: widget.phone,
-                );
-              },
-            )
-          : StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance
-                  .collection('requests')
-                  .where('shopId', isEqualTo: widget.phone)
-                  .snapshots(),
-              builder: (context, snapshot) {
-                bool hasPending = false;
-                if (snapshot.hasData) {
-                  hasPending = snapshot.data!.docs.any((doc) {
-                    final data = doc.data() as Map<String, dynamic>;
-                    return data['status'] == 'pending';
-                  });
-                }
-
-                return SellerBottomNavDock(
-                  activeIndex: _toNavDockIndex(_currentIndex),
-                  hasPendingInquiries: hasPending,
-                  onTabTap: (dockIndex) {
-                    setState(() {
-                      _currentIndex = _fromNavDockIndex(dockIndex);
-                    });
-                  },
-                  onCameraTap: () {
-                    HapticFeedback.mediumImpact();
-                    Navigator.pushNamed(
-                      context,
-                      AppRoutes.uploadStep1,
-                      arguments: widget.phone,
-                    );
-                  },
-                );
-              },
-            ),
+          return SellerBottomNavDock(
+            activeIndex: _toNavDockIndex(_currentIndex),
+            hasPendingInquiries: hasPending,
+            onTabTap: _handleTabTap,
+            onCameraTap: _handleCameraTap,
+          );
+        },
+      ),
     );
   }
 
@@ -194,72 +280,5 @@ class _MainScaffoldState
       default:
         return 0;
     }
-  }
-
-  PreferredSizeWidget _buildHomeAppBar() {
-    return PreferredSize(
-      preferredSize: Size.fromHeight(
-        MediaQuery.of(context).padding.top + 56,
-      ),
-      child: Container(
-        color: AppColors.vBlue,
-        padding: EdgeInsets.only(
-          top: MediaQuery.of(context).padding.top + 20,
-          left: 16,
-          right: 16,
-          bottom: 12,
-        ),
-        child: Row(
-          children: [
-            // LEFT SIDE → VIPTO BRAND / STORE NAME
-            const SizedBox(height: 6),
-            Text(
-              _storeName.isNotEmpty && _storeName != 'Your Store'
-                  ? _storeName
-                  : 'Vipto for Business',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.3,
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Spacer(),
-
-            // RIGHT SIDE → LIVE INDICATOR
-            Row(
-              children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF22C55E),
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF22C55E).withValues(alpha: 0.4),
-                        blurRadius: 8,
-                        spreadRadius: 2,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 6),
-                const Text(
-                  'LIVE',
-                  style: TextStyle(
-                    color: Color(0xFF22C55E),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }

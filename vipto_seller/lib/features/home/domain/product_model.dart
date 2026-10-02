@@ -11,6 +11,12 @@ class ProductModel {
   final bool inStock;
   final String stockStatus; // 'in_stock', 'low', 'sold_out'
   final bool isAiEnhancing;
+  final bool isUploading;
+  final String? statusText;
+  final String? uploadError;
+  final String? localImagePath;
+  final dynamic onRetryUpload;
+  final dynamic onCancelUpload;
   final DateTime? createdAt;
 
   const ProductModel({
@@ -19,6 +25,7 @@ class ProductModel {
     required this.category,
     required this.imageUrl,
     this.imageUrls = const [],
+    this.localImagePath,
     required this.price,
     required this.imageCount,
     this.description = '',
@@ -26,6 +33,11 @@ class ProductModel {
     this.inStock = true,
     this.stockStatus = 'in_stock',
     this.isAiEnhancing = false,
+    this.isUploading = false,
+    this.statusText,
+    this.uploadError,
+    this.onRetryUpload,
+    this.onCancelUpload,
     this.createdAt,
   });
 
@@ -119,60 +131,4 @@ class ProductModel {
       if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
     };
   }
-
-  static List<ProductModel> sampleProducts = const [
-    ProductModel(
-      id: '1',
-      name: 'Samsung Smart TV 55"',
-      category: 'TV',
-      imageUrl: 'https://dummyimage.com/400',
-      price: '54999',
-      imageCount: 3,
-    ),
-
-    ProductModel(
-      id: '2',
-      name: 'Havells Ceiling Fan',
-      category: 'Fan',
-      imageUrl: 'https://dummyimage.com/400',
-      price: '2499',
-      imageCount: 2,
-    ),
-
-    ProductModel(
-      id: '3',
-      name: 'iPhone 15 Pro',
-      category: 'Phone',
-      imageUrl: 'https://dummyimage.com/400',
-      price: '134999',
-      imageCount: 5,
-    ),
-
-    ProductModel(
-      id: '4',
-      name: 'LG AC 1.5 Ton',
-      category: 'AC',
-      imageUrl: 'https://dummyimage.com/400',
-      price: '42999',
-      imageCount: 2,
-    ),
-
-    ProductModel(
-      id: '5',
-      name: 'Sony Headphones',
-      category: 'Audio',
-      imageUrl: 'https://dummyimage.com/400',
-      price: '7999',
-      imageCount: 4,
-    ),
-
-    ProductModel(
-      id: '6',
-      name: 'Dell Laptop',
-      category: 'Laptop',
-      imageUrl: 'https://dummyimage.com/400',
-      price: '68999',
-      imageCount: 3,
-    ),
-  ];
 }

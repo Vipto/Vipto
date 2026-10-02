@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'firebase_options.dart';
 
 import 'core/theme/app_theme.dart';
 import 'core/constants/app_constants.dart';
 
+import 'features/splash/presentation/splash_screen.dart';
 import 'features/auth/presentation/login_screen.dart';
 import 'features/onboarding/presentation/store_setup_screen.dart';
 
@@ -22,32 +22,11 @@ void main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  // CHECK LOGIN STATUS
-  final prefs = await SharedPreferences.getInstance();
-
-  final bool isLoggedIn =
-      prefs.getBool('isLoggedIn') ?? false;
-
-  final String savedPhone =
-      prefs.getString('phone') ?? '';
-
-  runApp(
-    ViptoSellerApp(
-      isLoggedIn: isLoggedIn,
-      savedPhone: savedPhone,
-    ),
-  );
+  runApp(const ViptoSellerApp());
 }
 
 class ViptoSellerApp extends StatelessWidget {
-  final bool isLoggedIn;
-  final String savedPhone;
-
-  const ViptoSellerApp({
-    super.key,
-    required this.isLoggedIn,
-    required this.savedPhone,
-  });
+  const ViptoSellerApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -56,13 +35,17 @@ class ViptoSellerApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.theme,
 
-      // AUTO LOGIN
-      home: isLoggedIn
-          ? MainScaffold(phone: savedPhone)
-          : const LoginScreen(),
+      // Entry point launches the modern Splash Screen
+      home: const SplashScreen(),
 
       onGenerateRoute: (settings) {
         switch (settings.name) {
+          // SPLASH
+          case AppRoutes.splash:
+            return _buildRoute(
+              const SplashScreen(),
+              settings,
+            );
 
           // LOGIN
           case AppRoutes.login:
@@ -87,11 +70,18 @@ class ViptoSellerApp extends StatelessWidget {
 
           // MAIN HOME
           case AppRoutes.main:
-            final phone =
-                settings.arguments as String? ?? '';
+            String phone = '';
+            int initialIndex = 0;
+            if (settings.arguments is String) {
+              phone = settings.arguments as String;
+            } else if (settings.arguments is Map<String, dynamic>) {
+              final map = settings.arguments as Map<String, dynamic>;
+              phone = map['phone'] as String? ?? '';
+              initialIndex = map['initialIndex'] as int? ?? 0;
+            }
 
             return _buildRoute(
-              MainScaffold(phone: phone),
+              MainScaffold(phone: phone, initialIndex: initialIndex),
               settings,
             );
 

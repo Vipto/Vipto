@@ -12,6 +12,6 @@ import 'package:vipto_seller/main.dart';
 void main() {
   testWidgets('Counter increments smoke test', (WidgetTester tester) async {
     // Build our app and trigger a frame.
-    await tester.pumpWidget(const ViptoSellerApp(isLoggedIn: false, savedPhone: ''));
+    await tester.pumpWidget(const ViptoSellerApp());
   });
 }

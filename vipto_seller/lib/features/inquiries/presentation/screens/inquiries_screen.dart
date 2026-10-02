@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:vipto_seller/core/widgets/vipto_widgets.dart';
+import 'package:vipto_seller/core/services/seller_profile_service.dart';
 import 'package:vipto_seller/features/inquiries/domain/inquiry_model.dart';
 import 'package:vipto_seller/features/inquiries/presentation/widgets/inquiry_card.dart';
 import 'package:vipto_seller/features/inquiries/presentation/widgets/inquiry_filter_pills.dart';
@@ -25,74 +26,44 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
   String _searchQuery = '';
   final Set<String> _updatingIds = <String>{};
 
-  final List<InquiryModel> _localInquiries = [];
-
   late Stream<QuerySnapshot<Map<String, dynamic>>> _requestStream;
+
+  String get _effectiveShopId {
+    if (widget.shopId.trim().isNotEmpty &&
+        widget.shopId.trim() != 'guest' &&
+        widget.shopId.trim() != '+91') {
+      return widget.shopId.trim();
+    }
+    final cached = SellerProfileService.currentProfile.phone.trim();
+    if (cached.isNotEmpty && cached != 'guest' && cached != '+91') {
+      return cached;
+    }
+    return '';
+  }
 
   @override
   void initState() {
     super.initState();
     _initStream();
-    _seedInitialLocalInquiry();
+  }
+
+  @override
+  void didUpdateWidget(covariant InquiriesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.shopId != widget.shopId) {
+      _initStream();
+      setState(() {});
+    }
   }
 
   void _initStream() {
-    _requestStream = FirebaseFirestore.instance
-        .collection('requests')
-        .where('shopId', isEqualTo: widget.shopId)
-        .snapshots();
-  }
-
-  void _seedInitialLocalInquiry() {
-    // Add Lain Iwakura locally right on device so the user can test immediately!
-    _localInquiries.add(
-      InquiryModel(
-        id: 'local_inquiry_lain',
-        shopId: widget.shopId,
-        productId: 'demo_navi_1',
-        productName: 'NAVI Processor Board & Cable',
-        brand: 'Tachibana General Labs',
-        category: 'Electronics',
-        price: '899',
-        buyerName: 'Lain Iwakura',
-        buyerPhone: '+91 98765 43210',
-        note: '"Is this in stock for pickup today?"',
-        distance: '0.4 km away',
-        timeAgo: '2 mins ago',
-        status: InquiryStatus.pending,
-        createdAt: DateTime.now().subtract(const Duration(minutes: 2)),
-      ),
-    );
-
-    _seedToFirestoreIfEmpty();
-  }
-
-  Future<void> _seedToFirestoreIfEmpty() async {
-    if (widget.shopId.isEmpty) return;
-    try {
-      final snap = await FirebaseFirestore.instance
-          .collection('requests')
-          .where('shopId', isEqualTo: widget.shopId)
-          .limit(1)
-          .get();
-
-      if (snap.docs.isEmpty) {
-        await FirebaseFirestore.instance.collection('requests').add({
-          'shopId': widget.shopId,
-          'buyerName': 'Lain Iwakura',
-          'buyerPhone': '+91 98765 43210',
-          'productName': 'NAVI Processor Board & Cable',
-          'brand': 'Tachibana General Labs',
-          'category': 'Electronics',
-          'price': '899',
-          'note': '"Is this in stock for pickup today?"',
-          'distance': '0.4 km away',
-          'timeAgo': '2 mins ago',
-          'status': 'pending',
-          'createdAt': FieldValue.serverTimestamp(),
-        });
-      }
-    } catch (_) {}
+    final activeId = _effectiveShopId;
+    _requestStream = activeId.isNotEmpty
+        ? FirebaseFirestore.instance
+            .collection('requests')
+            .where('shopId', isEqualTo: activeId)
+            .snapshots()
+        : const Stream.empty();
   }
 
   @override
@@ -102,10 +73,13 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
   }
 
   Future<void> _refreshRequests() async {
-    await FirebaseFirestore.instance
-        .collection('requests')
-        .where('shopId', isEqualTo: widget.shopId)
-        .get();
+    final activeId = _effectiveShopId;
+    if (activeId.isNotEmpty) {
+      await FirebaseFirestore.instance
+          .collection('requests')
+          .where('shopId', isEqualTo: activeId)
+          .get();
+    }
     if (mounted) {
       setState(_initStream);
     }
@@ -117,25 +91,14 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
     setState(() => _updatingIds.add(inquiry.id));
     HapticFeedback.lightImpact();
 
-    // Update local state if present
-    final localIdx = _localInquiries.indexWhere((i) => i.id == inquiry.id);
-    if (localIdx != -1) {
-      setState(() {
-        _localInquiries[localIdx] =
-            inquiry.copyWith(status: InquiryStatus.confirmed);
-      });
-    }
-
     try {
-      if (!inquiry.id.startsWith('local_')) {
-        await FirebaseFirestore.instance
-            .collection('requests')
-            .doc(inquiry.id)
-            .update({
-          'status': 'confirmed',
-          'respondedAt': FieldValue.serverTimestamp(),
-        });
-      }
+      await FirebaseFirestore.instance
+          .collection('requests')
+          .doc(inquiry.id)
+          .update({
+        'status': 'confirmed',
+        'respondedAt': FieldValue.serverTimestamp(),
+      });
 
       if (!mounted) return;
       ViptoSnackbar.show(
@@ -218,25 +181,14 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
     setState(() => _updatingIds.add(inquiry.id));
     HapticFeedback.lightImpact();
 
-    // Update local state if present
-    final localIdx = _localInquiries.indexWhere((i) => i.id == inquiry.id);
-    if (localIdx != -1) {
-      setState(() {
-        _localInquiries[localIdx] =
-            inquiry.copyWith(status: InquiryStatus.rejected);
-      });
-    }
-
     try {
-      if (!inquiry.id.startsWith('local_')) {
-        await FirebaseFirestore.instance
-            .collection('requests')
-            .doc(inquiry.id)
-            .update({
-          'status': 'rejected',
-          'respondedAt': FieldValue.serverTimestamp(),
-        });
-      }
+      await FirebaseFirestore.instance
+          .collection('requests')
+          .doc(inquiry.id)
+          .update({
+        'status': 'rejected',
+        'respondedAt': FieldValue.serverTimestamp(),
+      });
 
       if (!mounted) return;
       ViptoSnackbar.show(
@@ -265,25 +217,14 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
     setState(() => _updatingIds.add(inquiry.id));
     HapticFeedback.lightImpact();
 
-    // Update local state if present
-    final localIdx = _localInquiries.indexWhere((i) => i.id == inquiry.id);
-    if (localIdx != -1) {
-      setState(() {
-        _localInquiries[localIdx] =
-            inquiry.copyWith(status: InquiryStatus.completed);
-      });
-    }
-
     try {
-      if (!inquiry.id.startsWith('local_')) {
-        await FirebaseFirestore.instance
-            .collection('requests')
-            .doc(inquiry.id)
-            .update({
-          'status': 'completed',
-          'completedAt': FieldValue.serverTimestamp(),
-        });
-      }
+      await FirebaseFirestore.instance
+          .collection('requests')
+          .doc(inquiry.id)
+          .update({
+        'status': 'completed',
+        'completedAt': FieldValue.serverTimestamp(),
+      });
 
       if (!mounted) return;
       ViptoSnackbar.show(
@@ -337,22 +278,9 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
           stream: _requestStream,
           builder: (context, snapshot) {
             final docs = snapshot.data?.docs ?? const [];
-            final firestoreInquiries = docs
+            final allInquiries = docs
                 .map((d) => InquiryModel.fromMap(d.data(), d.id))
                 .toList();
-
-            // Merge firestore and local inquiries seamlessly
-            final List<InquiryModel> allInquiries = [];
-            allInquiries.addAll(firestoreInquiries);
-            for (final local in _localInquiries) {
-              final alreadyExists = allInquiries.any((i) =>
-                  (i.id == local.id) ||
-                  (i.buyerName == local.buyerName &&
-                      i.productName == local.productName));
-              if (!alreadyExists) {
-                allInquiries.add(local);
-              }
-            }
 
             final totalCount = allInquiries.length;
             final pendingCount = allInquiries
@@ -431,7 +359,7 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
     required AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>> snapshot,
     required List<InquiryModel> filtered,
   }) {
-    if (snapshot.hasError && _localInquiries.isEmpty) {
+    if (snapshot.hasError) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -482,8 +410,7 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
     }
 
     if (snapshot.connectionState == ConnectionState.waiting &&
-        !snapshot.hasData &&
-        _localInquiries.isEmpty) {
+        !snapshot.hasData) {
       return ListView.separated(
         padding: const EdgeInsets.all(16),
         itemCount: 4,

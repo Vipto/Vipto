@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -353,9 +354,9 @@ class ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasStock = product.inStock && product.stockStatus != 'sold_out';
+    final hasStock = product.inStock && product.stockStatus != 'sold_out' && product.quantity > 0;
     final isLowStock =
-        hasStock && (product.stockStatus == 'low' || product.quantity <= 3);
+        hasStock && product.quantity > 1 && (product.stockStatus == 'low' || product.quantity <= 3);
 
     final Color statusBg;
     final Color statusBorder;
@@ -383,8 +384,23 @@ class ProductCard extends StatelessWidget {
         ? (product.price.startsWith('₹') ? product.price : '₹${product.price}')
         : 'Set Price';
 
+    final bool hasLocalImage = product.localImagePath != null &&
+        product.localImagePath!.isNotEmpty &&
+        File(product.localImagePath!).existsSync();
+
     return GestureDetector(
       onTap: () {
+        if (product.isUploading) {
+          ViptoSnackbar.show(
+            context,
+            message: 'This product is currently uploading in the background.',
+          );
+          return;
+        }
+        if (product.uploadError != null && product.onRetryUpload != null) {
+          product.onRetryUpload!();
+          return;
+        }
         HapticFeedback.selectionClick();
         Navigator.pushNamed(
           context,
@@ -408,7 +424,11 @@ class ProductCard extends StatelessWidget {
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: const Color(0xFFF1F3F9),
+            color: product.uploadError != null
+                ? const Color(0xFFFCA5A5)
+                : (product.isUploading
+                    ? const Color(0xFFBFDBFE)
+                    : const Color(0xFFF1F3F9)),
             width: 1.0,
           ),
           boxShadow: const [
@@ -430,7 +450,7 @@ class ProductCard extends StatelessWidget {
                 // ─── PADDED IMAGE CONTAINER ───
                 Container(
                   width: double.infinity,
-                  height: 136,
+                  height: 126,
                   decoration: BoxDecoration(
                     color: _getImageBgColor(product.category),
                     borderRadius: BorderRadius.circular(14),
@@ -438,108 +458,232 @@ class ProductCard extends StatelessWidget {
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      // Product Image
+                      // Product Image (Local or Network)
                       ClipRRect(
                         borderRadius: BorderRadius.circular(14),
-                        child: product.imageUrl.isNotEmpty
-                            ? Image.network(
-                                product.imageUrl,
+                        child: hasLocalImage
+                            ? Image.file(
+                                File(product.localImagePath!),
                                 fit: BoxFit.contain,
                                 width: double.infinity,
                                 height: double.infinity,
-                                errorBuilder: (context, error, stackTrace) => const Icon(
+                                errorBuilder: (context, error, stackTrace) =>
+                                    const Icon(
                                   Icons.image_outlined,
                                   color: Color(0xFFCBD5E1),
                                   size: 40,
                                 ),
                               )
-                            : const Icon(
-                                Icons.image_outlined,
-                                color: Color(0xFFCBD5E1),
-                                size: 40,
-                              ),
+                            : (product.imageUrl.isNotEmpty
+                                ? Image.network(
+                                    product.imageUrl,
+                                    fit: BoxFit.contain,
+                                    width: double.infinity,
+                                    height: double.infinity,
+                                    errorBuilder:
+                                        (context, error, stackTrace) =>
+                                            const Icon(
+                                      Icons.image_outlined,
+                                      color: Color(0xFFCBD5E1),
+                                      size: 40,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.image_outlined,
+                                    color: Color(0xFFCBD5E1),
+                                    size: 40,
+                                  )),
                       ),
 
-                      // Dynamic Stock Status / AI Enhancing Pill (Top Left)
+                      // Dynamic Stock Status / Uploading / Error Pill (Top Left)
                       Positioned(
                         top: 8,
                         left: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: product.isAiEnhancing
-                                ? const Color(0xFF1E1B4B)
-                                : statusBg,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: product.isAiEnhancing
-                                  ? const Color(0xFF38BDF8)
-                                  : statusBorder,
-                              width: 1.0,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (product.isAiEnhancing) ...[
-                                const Icon(
-                                  Icons.auto_awesome,
-                                  size: 10,
-                                  color: Color(0xFF38BDF8),
+                        child: product.isUploading
+                            ? Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 3.5,
                                 ),
-                                const SizedBox(width: 3),
-                              ],
-                              Text(
-                                product.isAiEnhancing
-                                    ? 'AI Enhancing'
-                                    : statusLabel,
-                                style: GoogleFonts.spaceGrotesk(
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: product.isAiEnhancing
-                                      ? const Color(0xFF38BDF8)
-                                      : statusText,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEFF6FF),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: const Color(0xFF93C5FD),
+                                    width: 1.0,
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const SizedBox(
+                                      width: 10,
+                                      height: 10,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 1.8,
+                                        color: Color(0xFF2563EB),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      product.statusText ?? 'AI Processing...',
+                                      style: const TextStyle(
+                                        fontFamily: 'SpaceGrotesk',
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF1D4ED8),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : (product.uploadError != null
+                                ? GestureDetector(
+                                    onTap: () {
+                                      if (product.onRetryUpload != null) {
+                                        HapticFeedback.lightImpact();
+                                        product.onRetryUpload!();
+                                      }
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                        vertical: 3.5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFEF2F2),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: const Color(0xFFFCA5A5),
+                                          width: 1.0,
+                                        ),
+                                      ),
+                                      child: const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.refresh_rounded,
+                                            size: 11,
+                                            color: Color(0xFFDC2626),
+                                          ),
+                                          SizedBox(width: 3),
+                                          Text(
+                                            'Retry Upload',
+                                            style: TextStyle(
+                                              fontFamily: 'SpaceGrotesk',
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: Color(0xFFDC2626),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  )
+                                : Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: product.isAiEnhancing
+                                          ? const Color(0xFF1E1B4B)
+                                          : statusBg,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: product.isAiEnhancing
+                                            ? const Color(0xFF38BDF8)
+                                            : statusBorder,
+                                        width: 1.0,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (product.isAiEnhancing) ...[
+                                          const Icon(
+                                            Icons.auto_awesome,
+                                            size: 10,
+                                            color: Color(0xFF38BDF8),
+                                          ),
+                                          const SizedBox(width: 3),
+                                        ],
+                                        Text(
+                                          product.isAiEnhancing
+                                              ? 'AI Enhancing'
+                                              : statusLabel,
+                                          style: GoogleFonts.spaceGrotesk(
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: product.isAiEnhancing
+                                                ? const Color(0xFF38BDF8)
+                                                : statusText,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  )),
                       ),
 
-                      // 3-Dot Management Button (Top Right)
+                      // 3-Dot Management Button or Cancel Button (Top Right)
                       Positioned(
                         top: 8,
                         right: 8,
-                        child: GestureDetector(
-                          onTap: () => _showManagementMenu(context),
-                          child: Container(
-                            width: 26,
-                            height: 26,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.92),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: const Color(0xFFE2E8F0),
-                                width: 1.0,
-                              ),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Color(0x08000000),
-                                  blurRadius: 4,
-                                  offset: Offset(0, 1),
+                        child: product.uploadError != null
+                            ? GestureDetector(
+                                onTap: () {
+                                  if (product.onCancelUpload != null) {
+                                    product.onCancelUpload!();
+                                  }
+                                },
+                                child: Container(
+                                  width: 26,
+                                  height: 26,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFEE2E2),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: const Color(0xFFFCA5A5),
+                                      width: 1.0,
+                                    ),
+                                  ),
+                                  child: const Icon(
+                                    Icons.close_rounded,
+                                    size: 14,
+                                    color: Color(0xFFDC2626),
+                                  ),
                                 ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.more_vert_rounded,
-                              size: 15,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                        ),
+                              )
+                            : (product.isUploading
+                                ? const SizedBox.shrink()
+                                : GestureDetector(
+                                    onTap: () => _showManagementMenu(context),
+                                    child: Container(
+                                      width: 26,
+                                      height: 26,
+                                      decoration: BoxDecoration(
+                                        color: Colors.white
+                                            .withValues(alpha: 0.92),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: const Color(0xFFE2E8F0),
+                                          width: 1.0,
+                                        ),
+                                        boxShadow: const [
+                                          BoxShadow(
+                                            color: Color(0x08000000),
+                                            blurRadius: 4,
+                                            offset: Offset(0, 1),
+                                          ),
+                                        ],
+                                      ),
+                                      child: const Icon(
+                                        Icons.more_vert_rounded,
+                                        size: 15,
+                                        color: Color(0xFF64748B),
+                                      ),
+                                    ),
+                                  )),
                       ),
                     ],
                   ),

@@ -4,6 +4,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:vipto_seller/core/constants/app_constants.dart';
+import 'package:vipto_seller/core/services/pending_upload_service.dart';
+import 'package:vipto_seller/core/services/seller_profile_service.dart';
+import 'package:vipto_seller/features/onboarding/presentation/widgets/onboarding_bottom_sheet.dart';
 import 'package:vipto_seller/features/home/domain/product_model.dart';
 import 'package:vipto_seller/features/products/presentation/widgets/shelf_header.dart';
 import 'package:vipto_seller/features/products/presentation/widgets/shelf_search_bar.dart';
@@ -41,87 +44,30 @@ class _ProductsScreenState extends State<ProductsScreen> {
   String _selectedCategory = 'All';
   ShelfSortOption _currentSort = ShelfSortOption.newest;
 
-  // Mock products matching the master design spec
-  static final List<ProductModel> _mockProducts = [
-    const ProductModel(
-      id: 'mock_1',
-      name: 'Olipop Cherry Vanilla',
-      category: 'Beverages',
-      imageUrl:
-          'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=300&auto=format&fit=crop&q=80',
-      price: '180',
-      description: '12 fl oz (355ml)',
-      quantity: 42,
-      inStock: true,
-      stockStatus: 'in_stock',
-      imageCount: 1,
-    ),
-    const ProductModel(
-      id: 'mock_2',
-      name: 'Wool Overcoat (Charcoal)',
-      category: 'Apparel',
-      imageUrl:
-          'https://images.unsplash.com/photo-1544923246-77307dd654cb?w=300&auto=format&fit=crop&q=80',
-      price: '2,499',
-      description: 'Size: L • Tailored',
-      quantity: 2,
-      inStock: true,
-      stockStatus: 'low',
-      imageCount: 1,
-    ),
-    const ProductModel(
-      id: 'mock_3',
-      name: 'NAVI Processor Board',
-      category: 'Electronics',
-      imageUrl:
-          'https://images.unsplash.com/photo-1518770660439-4636190af475?w=300&auto=format&fit=crop&q=80',
-      price: '899',
-      description: 'Hardware Interface',
-      quantity: 15,
-      inStock: true,
-      stockStatus: 'in_stock',
-      imageCount: 1,
-    ),
-    const ProductModel(
-      id: 'mock_4',
-      name: 'Magnetic Tile Cup Set',
-      category: 'Snacks',
-      imageUrl:
-          'https://images.unsplash.com/photo-1606167668584-78701c57f13d?w=300&auto=format&fit=crop&q=80',
-      price: '1,299',
-      description: 'Tabletop Games',
-      quantity: 8,
-      inStock: true,
-      stockStatus: 'in_stock',
-      imageCount: 1,
-    ),
-    const ProductModel(
-      id: 'mock_5',
-      name: 'Artisan Cold Brew Coffee',
-      category: 'Beverages',
-      imageUrl:
-          'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?w=300&auto=format&fit=crop&q=80',
-      price: '220',
-      description: 'Single Origin 250ml',
-      quantity: 18,
-      inStock: true,
-      stockStatus: 'in_stock',
-      imageCount: 1,
-    ),
-    const ProductModel(
-      id: 'mock_6',
-      name: 'Organic Almond Granola',
-      category: 'Snacks',
-      imageUrl:
-          'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=300&auto=format&fit=crop&q=80',
-      price: '340',
-      description: 'Honey Toasted 250g',
-      quantity: 25,
-      inStock: true,
-      stockStatus: 'in_stock',
-      imageCount: 1,
-    ),
-  ];
+  String get _effectivePhone {
+    if (widget.phone.trim().isNotEmpty &&
+        widget.phone.trim() != 'guest' &&
+        widget.phone.trim() != '+91') {
+      return widget.phone.trim();
+    }
+    final cached = SellerProfileService.currentProfile.phone.trim();
+    if (cached.isNotEmpty && cached != 'guest' && cached != '+91') {
+      return cached;
+    }
+    return '';
+  }
+
+  bool get _isLoggedIn => _effectivePhone.isNotEmpty;
+
+  @override
+  void didUpdateWidget(covariant ProductsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.phone != widget.phone) {
+      setState(() {});
+    }
+  }
+
+
 
   @override
   void dispose() {
@@ -131,10 +77,28 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   void _onAddItem() {
     HapticFeedback.mediumImpact();
+    final phone = _effectivePhone;
+    if (phone.isEmpty) {
+      _promptLogin();
+      return;
+    }
     Navigator.pushNamed(
       context,
       AppRoutes.uploadStep1,
-      arguments: widget.phone,
+      arguments: phone,
+    );
+  }
+
+  Future<void> _promptLogin() async {
+    final profile = await SellerProfileService.getProfile();
+    if (!mounted) return;
+    await OnboardingBottomSheet.show(
+      context,
+      profile: profile,
+      onComplete: (updated) {
+        if (!mounted) return;
+        setState(() {});
+      },
     );
   }
 
@@ -225,6 +189,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
     switch (_currentSort) {
       case ShelfSortOption.newest:
         list.sort((a, b) {
+          // Uploading/pending items stay prominently at the top
+          if (a.isUploading && !b.isUploading) return -1;
+          if (!a.isUploading && b.isUploading) return 1;
           if (a.createdAt != null && b.createdAt != null) {
             return b.createdAt!.compareTo(a.createdAt!);
           }
@@ -246,8 +213,105 @@ class _ProductsScreenState extends State<ProductsScreen> {
     return list;
   }
 
+  Widget _buildLoginRequiredState() {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF5F6FA),
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 28),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 88,
+                  height: 88,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF2A4FD6), Color(0xFF0B1B4A)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF2A4FD6).withValues(alpha: 0.25),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.storefront_rounded,
+                    color: Colors.white,
+                    size: 42,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  'Store Products Locked',
+                  style: GoogleFonts.spaceGrotesk(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF0F172A),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Please sign in to your seller account to view your listed products, manage inventory stock, and add new items.',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    color: const Color(0xFF64748B),
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 28),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: ElevatedButton(
+                    onPressed: _promptLogin,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF2A4FD6),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.login_rounded, size: 20),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Log In to Continue',
+                          style: GoogleFonts.inter(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (!_isLoggedIn) {
+      return _buildLoginRequiredState();
+    }
+
+    final activeShopPhone = _effectivePhone;
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.white,
@@ -261,57 +325,47 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 onCameraTap: _onAddItem,
               )
             : null,
-        body: StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance
-              .collection('products')
-              .where('shopId', isEqualTo: widget.phone)
-              .snapshots(),
-          builder: (context, snapshot) {
-            final docs = snapshot.data?.docs ?? [];
-            List<ProductModel> allProducts = docs.map((doc) {
-              final data = doc.data() as Map<String, dynamic>;
-              return ProductModel.fromMap(data, doc.id);
-            }).toList();
+        body: ListenableBuilder(
+          listenable: PendingUploadManager.instance,
+          builder: (context, _) {
+            return StreamBuilder<QuerySnapshot>(
+              stream: FirebaseFirestore.instance
+                  .collection('products')
+                  .where('shopId', isEqualTo: activeShopPhone)
+                  .snapshots(),
+              builder: (context, snapshot) {
+                final docs = snapshot.data?.docs ?? [];
+                final List<ProductModel> liveProducts = docs.map((doc) {
+                  final data = doc.data() as Map<String, dynamic>;
+                  return ProductModel.fromMap(data, doc.id);
+                }).toList();
 
-            // When no products exist in Firestore yet, provide canonical mockup items
-            final bool isDemoFallback = allProducts.isEmpty;
-            if (isDemoFallback) {
-              allProducts = _mockProducts;
-            }
+                // Retrieve local optimistic products currently uploading or queued
+                final pendingProducts = PendingUploadManager.instance
+                    .getPendingProductsForShop(activeShopPhone);
 
-            final Map<String, int> categoryCounts;
-            final List<String> categories;
-            final int totalCount;
-            final int inStockCount;
+                // Merge pending uploads at the top with live Firestore products
+                final List<ProductModel> allProducts = [
+                  ...pendingProducts,
+                  ...liveProducts,
+                ];
 
-            if (isDemoFallback) {
-              totalCount = 14;
-              inStockCount = 14;
-              categoryCounts = {
-                'All': 14,
-                'Beverages': 5,
-                'Apparel': 3,
-                'Snacks': 4,
-                'Electronics': 2,
-              };
-              categories = ['All', 'Beverages', 'Apparel', 'Snacks', 'Electronics'];
-            } else {
-              totalCount = allProducts.length;
-              inStockCount = allProducts.where((p) => p.inStock).length;
-              categoryCounts = {'All': allProducts.length};
-              final categorySet = <String>{};
+                final totalCount = allProducts.length;
+                final inStockCount =
+                    allProducts.where((p) => p.inStock && p.quantity > 0).length;
+                final categoryCounts = <String, int>{'All': allProducts.length};
+                final categorySet = <String>{};
 
-              for (final p in allProducts) {
-                final cat = p.category.trim();
-                if (cat.isNotEmpty) {
-                  categorySet.add(cat);
-                  categoryCounts[cat] = (categoryCounts[cat] ?? 0) + 1;
+                for (final p in allProducts) {
+                  final cat = p.category.trim();
+                  if (cat.isNotEmpty) {
+                    categorySet.add(cat);
+                    categoryCounts[cat] = (categoryCounts[cat] ?? 0) + 1;
+                  }
                 }
-              }
-              categories = ['All', ...categorySet.toList()..sort()];
-            }
+                final categories = ['All', ...categorySet.toList()..sort()];
 
-            final displayedProducts = _filterAndSortProducts(allProducts);
+                final displayedProducts = _filterAndSortProducts(allProducts);
 
             return Column(
               children: [
@@ -421,7 +475,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         ),
 
                         // ─── 2-COLUMN PRODUCT GRID OR EMPTY STATE ───
-                        if (displayedProducts.isEmpty)
+                        if (allProducts.isEmpty)
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: _EmptyShelfView(
+                              onAddProduct: _onAddItem,
+                            ),
+                          )
+                        else if (displayedProducts.isEmpty)
                           SliverFillRemaining(
                             hasScrollBody: false,
                             child: _NoResultsView(
@@ -447,7 +508,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                 crossAxisCount: 2,
                                 crossAxisSpacing: 12,
                                 mainAxisSpacing: 12,
-                                childAspectRatio: 0.63,
+                                childAspectRatio: 0.58,
                               ),
                               delegate: SliverChildBuilderDelegate(
                                 (context, index) {
@@ -468,6 +529,84 @@ class _ProductsScreenState extends State<ProductsScreen> {
               ],
             );
           },
+        );
+      },
+    ),
+  ),
+);
+}
+}
+
+// ─── EMPTY STATE: NO PRODUCTS IN STORE YET ───
+class _EmptyShelfView extends StatelessWidget {
+  final VoidCallback onAddProduct;
+
+  const _EmptyShelfView({required this.onAddProduct});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFF6FF),
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFFDBEAFE), width: 1.5),
+              ),
+              child: const Icon(
+                Icons.inventory_2_outlined,
+                size: 38,
+                color: Color(0xFF2563EB),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'No products available yet',
+              style: GoogleFonts.spaceGrotesk(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF0B1B4A),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Snap photos of items in your shop to start receiving customer inquiries and orders.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                color: const Color(0xFF6B7290),
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton.icon(
+              onPressed: onAddProduct,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF1E3A8A),
+                foregroundColor: Colors.white,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                elevation: 0,
+              ),
+              icon: const Icon(Icons.camera_alt_rounded, size: 18),
+              label: Text(
+                'Add Your First Product',
+                style: GoogleFonts.spaceGrotesk(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

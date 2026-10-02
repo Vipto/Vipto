@@ -7,6 +7,8 @@ import 'package:vipto_seller/core/theme/app_theme.dart';
 import 'package:vipto_seller/core/constants/app_constants.dart';
 import 'package:vipto_seller/core/widgets/vipto_button.dart';
 import 'package:vipto_seller/core/widgets/vipto_widgets.dart';
+import 'package:vipto_seller/core/services/auth_storage.dart';
+import 'package:vipto_seller/core/services/seller_profile_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -26,6 +28,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
     await prefs.setBool('isLoggedIn', true);
     await prefs.setString('phone', phone);
+    await AuthStorage.saveLogin(phone);
+    await SellerProfileService.getProfile(forceRefresh: true);
   }
 
   void _sendOtp() async {
@@ -53,6 +57,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (existingUser.exists) {
         await _saveLogin(phone);
 
+        if (!mounted) return;
         setState(() => _isLoading = false);
 
         ViptoSnackbar.show(
@@ -61,14 +66,12 @@ class _LoginScreenState extends State<LoginScreen> {
           isSuccess: true,
         );
 
-        if (mounted) {
-          Navigator.pushNamedAndRemoveUntil(
-            context,
-            AppRoutes.main,
-            (route) => false,
-            arguments: phone,
-          );
-        }
+        Navigator.pushNamedAndRemoveUntil(
+          context,
+          AppRoutes.main,
+          (route) => false,
+          arguments: phone,
+        );
 
         return;
       }
@@ -89,6 +92,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
       await _saveLogin(phone);
 
+      if (!mounted) return;
       setState(() => _isLoading = false);
 
       ViptoSnackbar.show(
@@ -97,19 +101,19 @@ class _LoginScreenState extends State<LoginScreen> {
         isSuccess: true,
       );
 
-      if (mounted) {
-        Navigator.pushNamed(
-          context,
-          AppRoutes.storeSetup,
-          arguments: phone,
-        );
-      }
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        AppRoutes.main,
+        (route) => false,
+        arguments: phone,
+      );
     } catch (e) {
+      if (!mounted) return;
       setState(() => _isLoading = false);
 
       ViptoSnackbar.show(
         context,
-        message: 'Firebase Error',
+        message: 'Firebase Error: $e',
         isError: true,
       );
     }
