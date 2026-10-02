@@ -18,7 +18,7 @@ class AiBackendService {
 
   static String? _resolvedBaseUrl;
 
-  /// Discovers the active working backend base URL with a fast health check ping
+  /// Discovers the active working backend base URL with parallel health check pings
   static Future<String?> getActiveBaseUrl() async {
     if (_resolvedBaseUrl != null) {
       return _resolvedBaseUrl;
@@ -35,11 +35,16 @@ class AiBackendService {
       }
     } catch (_) {}
 
-    // Test candidates with low timeout
-    for (final candidate in _candidateUrls) {
-      if (await _pingHealth(candidate)) {
-        _resolvedBaseUrl = candidate;
-        debugPrint('[AiBackendService] Connected to backend at: $candidate');
+    // Test all candidate URLs in parallel for ultra-fast discovery (< 1s)
+    final results = await Future.wait(_candidateUrls.map((url) async {
+      final isAlive = await _pingHealth(url);
+      return MapEntry(url, isAlive);
+    }));
+
+    for (final entry in results) {
+      if (entry.value) {
+        _resolvedBaseUrl = entry.key;
+        debugPrint('[AiBackendService] Connected to backend at: ${entry.key}');
         return _resolvedBaseUrl;
       }
     }
@@ -51,7 +56,7 @@ class AiBackendService {
   static Future<bool> _pingHealth(String baseUrl) async {
     try {
       final uri = Uri.parse('$baseUrl/health');
-      final resp = await http.get(uri).timeout(const Duration(milliseconds: 1500));
+      final resp = await http.get(uri).timeout(const Duration(milliseconds: 3000));
       return resp.statusCode == 200;
     } catch (_) {
       return false;

@@ -16,7 +16,8 @@
     <application
         android:label="Vipto Seller"
         android:name="${applicationName}"
-        android:icon="@mipmap/vipto_logo">
+        android:icon="@mipmap/vipto_logo"
+        android:usesCleartextTraffic="true">
 
         <activity
             android:name=".MainActivity"
