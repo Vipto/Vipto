@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 
 import '../../../core/routes/app_routes.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../core/widgets/vipto_glassmorphic.dart';
 import '../../../models/product_with_shop.dart';
+import '../../shop_detail/shop_detail_screen.dart';
 
 /// Product card matching vipto_home_v3.html reference.
 /// Features photographic media, animated price stamp over image, and offline confirmation CTAs.
@@ -146,6 +148,16 @@ class _ProductCardState extends State<ProductCard> {
                     ),
                   ),
 
+                  // Star Rating Pill (Top-Left over image)
+                  Positioned(
+                    top: 7,
+                    left: 7,
+                    child: ViptoRatingBadge(
+                      rating: item.shop.rating,
+                      isCompact: true,
+                    ),
+                  ),
+
                   // Favorite heart button (Top-Right)
                   Positioned(
                     top: 7,
@@ -258,28 +270,49 @@ class _ProductCardState extends State<ProductCard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Store name row
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.storefront_rounded,
-                        size: 11,
-                        color: AppColorPalette.navy600,
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          item.shop.shopName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.captionSmall.copyWith(
-                            color: AppColorPalette.navy600,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 10.5,
+                  // Store name row (Tappable to directly view comprehensive shop profile)
+                  GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.pushNamed(
+                        context,
+                        AppRoutes.shopDetail,
+                        arguments: ShopDetailArgs(
+                          shop: item.shop,
+                          distanceLabel: item.distanceLabel,
+                          distanceKm: item.distanceKm,
+                          highlightedProduct: item.product,
+                        ),
+                      );
+                    },
+                    behavior: HitTestBehavior.opaque,
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.storefront_rounded,
+                          size: 11,
+                          color: AppColorPalette.navy600,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            item.shop.shopName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.captionSmall.copyWith(
+                              color: AppColorPalette.navy600,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 10.5,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          size: 13,
+                          color: AppColorPalette.navy600,
+                        ),
+                      ],
+                    ),
                   ),
 
                   const SizedBox(height: 4),

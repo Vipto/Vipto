@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/routes/app_routes.dart';
 import '../../../core/theme/tokens.dart';
 import 'search_history_store.dart';
 
@@ -14,6 +15,7 @@ class HomeSearchBar extends StatefulWidget {
   final VoidCallback? onClear;
   final ValueChanged<bool>? onFocusChanged;
   final ValueChanged<String>? onSuggestionSelected;
+  final VoidCallback? onTap;
 
   const HomeSearchBar({
     super.key,
@@ -23,6 +25,7 @@ class HomeSearchBar extends StatefulWidget {
     this.onClear,
     this.onFocusChanged,
     this.onSuggestionSelected,
+    this.onTap,
   });
 
   @override
@@ -31,11 +34,11 @@ class HomeSearchBar extends StatefulWidget {
 
 class _HomeSearchBarState extends State<HomeSearchBar> {
   static const List<String> _placeholders = [
-    'Search for a laptop charger…',
-    'Search for running shoes…',
-    'Search for fresh produce…',
-    'Search for wireless earbuds…',
-    'Search for a birthday gift…',
+    'Search laptops…',
+    'Wireless earbuds…',
+    'Products near you…',
+    'Search fresh produce…',
+    'Search stores & brands…',
   ];
 
   Timer? _placeholderTimer;
@@ -117,104 +120,180 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
     setState(() {});
   }
 
+  void _handleTap() {
+    HapticFeedback.lightImpact();
+    if (widget.onTap != null) {
+      widget.onTap!();
+    } else {
+      Navigator.pushNamed(context, AppRoutes.search);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final hasQuery = widget.controller.text.isNotEmpty;
     final isFocused = widget.focusNode.hasFocus;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColorPalette.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isFocused
-              ? AppColorPalette.navy800.withValues(alpha: 0.25)
-              : AppColorPalette.line,
-          width: 1,
-        ),
-        boxShadow: isFocused
-            ? [
-                BoxShadow(
-                  color: AppColorPalette.navy900.withValues(alpha: 0.16),
-                  blurRadius: 28,
-                  offset: const Offset(0, 12),
-                  spreadRadius: -6,
-                ),
-              ]
-            : [
-                BoxShadow(
-                  color: AppColorPalette.navy900.withValues(alpha: 0.07),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
-                  spreadRadius: -6,
-                ),
-              ],
-      ),
-      child: TextField(
-        controller: widget.controller,
-        focusNode: widget.focusNode,
-        style: AppTypography.body.copyWith(
-          color: AppColorPalette.ink,
-          fontSize: 14.5,
-          fontWeight: FontWeight.w600,
-        ),
-        textInputAction: TextInputAction.search,
-        onSubmitted: _submitSearch,
-        decoration: InputDecoration(
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 14,
+    return InkWell(
+      onTap: _handleTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: const Color(0xFFE2E8F0),
+            width: 1.0,
           ),
-          prefixIcon: Padding(
-            padding: const EdgeInsets.only(left: 14, right: 10),
-            child: Icon(
-              Icons.search_rounded,
-              size: 20,
-              color: isFocused
-                  ? AppColorPalette.navy800
-                  : AppColorPalette.inkSoft,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
             ),
-          ),
-          prefixIconConstraints: const BoxConstraints(
-            minWidth: 44,
-            minHeight: 24,
-          ),
-          hint: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 250),
-            switchInCurve: Curves.easeIn,
-            switchOutCurve: Curves.easeOut,
-            transitionBuilder: (child, animation) {
-              return FadeTransition(
-                opacity: animation,
-                child: child,
-              );
-            },
-            child: Text(
-              _placeholders[_placeholderIndex],
-              key: ValueKey(_placeholderIndex),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+          ],
+        ),
+        child: Stack(
+          alignment: Alignment.centerLeft,
+          children: [
+            TextField(
+              controller: widget.controller,
+              focusNode: widget.focusNode,
+              readOnly: true,
+              showCursor: false,
+              onTap: _handleTap,
               style: AppTypography.body.copyWith(
-                color: AppColorPalette.inkSoft.withValues(alpha: 0.65),
-                fontWeight: FontWeight.w500,
+                color: AppColorPalette.ink,
                 fontSize: 14.5,
+                fontWeight: FontWeight.w600,
+              ),
+              textInputAction: TextInputAction.search,
+              onSubmitted: _submitSearch,
+              decoration: InputDecoration(
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 13,
+                ),
+                prefixIcon: Padding(
+                  padding: const EdgeInsets.only(left: 14, right: 10),
+                  child: GestureDetector(
+                    onTap: _handleTap,
+                    child: const Icon(
+                      Icons.search_rounded,
+                      size: 20,
+                      color: AppColorPalette.inkSoft,
+                    ),
+                  ),
+                ),
+                prefixIconConstraints: const BoxConstraints(
+                  minWidth: 44,
+                  minHeight: 24,
+                ),
+                hintText: null,
+                suffixIconConstraints: const BoxConstraints(
+                  minWidth: 44,
+                  minHeight: 40,
+                ),
+                suffixIcon: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    if (hasQuery)
+                      _SearchClearButton(
+                        key: const ValueKey('clear'),
+                        onClear: _clearQuery,
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: Tooltip(
+                        message: 'Scan barcode or QR',
+                        child: InkWell(
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                behavior: SnackBarBehavior.floating,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                content: const Row(
+                                  children: [
+                                    Icon(Icons.qr_code_scanner_rounded, color: Colors.white, size: 20),
+                                    SizedBox(width: 10),
+                                    Text('Barcode & QR scanner ready to scan stores.'),
+                                  ],
+                                ),
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                          },
+                          borderRadius: BorderRadius.circular(8),
+                          child: const Padding(
+                            padding: EdgeInsets.all(4),
+                            child: Icon(
+                              Icons.qr_code_scanner_rounded,
+                              size: 21,
+                              color: Color(0xFF334155),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
               ),
             ),
-          ),
-          suffixIcon: hasQuery
-              ? _SearchClearButton(
-                  key: const ValueKey('clear'),
-                  onClear: _clearQuery,
-                )
-              : null,
-          border: InputBorder.none,
-          enabledBorder: InputBorder.none,
-          focusedBorder: InputBorder.none,
-        ),
+          if (!hasQuery && !isFocused)
+            Positioned(
+              left: 44,
+              right: 52,
+              top: 0,
+              bottom: 0,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: IgnorePointer(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 350),
+                    transitionBuilder: (child, animation) {
+                      return FadeTransition(
+                        opacity: animation,
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0.0, 0.45),
+                            end: Offset.zero,
+                          ).animate(CurvedAnimation(
+                            parent: animation,
+                            curve: Curves.easeOutCubic,
+                          )),
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: Text(
+                      _placeholders[_placeholderIndex],
+                      key: ValueKey<String>(_placeholders[_placeholderIndex]),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFF94A3B8),
+                        fontWeight: FontWeight.w500,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
-    );
-  }
+    ),
+  );
+}
 }
 
 class _SearchClearButton extends StatelessWidget {

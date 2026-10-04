@@ -149,6 +149,47 @@ class FirestoreService {
     }
   }
 
+  // ─── Products By Shop ──────────────────────────────────────────────────────
+  Future<List<ProductModel>> fetchProductsByShop(String shopId) async {
+    try {
+      final snap = await _db
+          .collection(AppConstants.productsCollection)
+          .where('shopId', isEqualTo: shopId)
+          .get();
+      return snap.docs
+          .map((d) => ProductModel.fromMap(d.data(), d.id))
+          .where((p) => p.name.isNotEmpty)
+          .toList();
+    } catch (e) {
+      debugPrint('FIRESTORE ERROR fetchProductsByShop: $e');
+      return [];
+    }
+  }
+
+  Future<ShopModel?> fetchShopById(String shopId) async {
+    try {
+      var shopDoc = await _db
+          .collection(AppConstants.shopsCollection)
+          .doc(shopId)
+          .get();
+
+      if (!shopDoc.exists || shopDoc.data() == null) {
+        shopDoc = await _db
+            .collection(AppConstants.usersCollection)
+            .doc(shopId)
+            .get();
+      }
+
+      if (shopDoc.exists && shopDoc.data() != null) {
+        return ShopModel.fromMap(shopDoc.data()!, shopDoc.id);
+      }
+      return null;
+    } catch (e) {
+      debugPrint('FIRESTORE ERROR fetchShopById: $e');
+      return null;
+    }
+  }
+
   // ─── Requests ────────────────────────────────────────────────────────────────
 
   Future<void> createRequest({

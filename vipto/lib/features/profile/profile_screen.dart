@@ -1,14 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/theme/tokens.dart';
-import '../../core/routes/app_routes.dart';
-import '../../core/widgets/vipto_widgets.dart';
-import '../../models/request_model.dart';
-import '../../services/firestore_service.dart';
 import '../../services/session_service.dart';
 import '../home/widgets/login_bottom_sheet.dart';
 
+/// Profile & Settings Screen matching Screen 13 in the reference board.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -18,7 +14,6 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _loggedIn = false;
-  String? _userId;
   String? _name;
   String? _phone;
   bool _loading = true;
@@ -32,13 +27,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _load() async {
     final loggedIn = await SessionService.instance.isLoggedIn();
     final session = await SessionService.instance.getSessionData();
-    final userId = await SessionService.instance.getUserId();
 
     if (mounted) {
       setState(() {
         _loggedIn = loggedIn;
-        _userId = userId;
-        _name = session['name'];
+        _name = session['name'] ?? 'John Doe';
         _phone = session['phone'];
         _loading = false;
       });
@@ -50,41 +43,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: AppColorPalette.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
-        title: Text(
-          'Sign out of Vipto?',
-          style: AppTypography.title.copyWith(
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        content: Text(
-          'You can sign back in anytime with your phone number to view past requests.',
-          style: AppTypography.body.copyWith(
-            color: AppColorPalette.textSecondary,
-            fontSize: 14,
-          ),
-        ),
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Sign out of Vipto?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+        content: const Text('You can sign back in anytime to access your orders and saved stores.', style: TextStyle(fontSize: 13.5, color: Color(0xFF64748B))),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text(
-              'Cancel',
-              style: AppTypography.labelLarge.copyWith(
-                color: AppColorPalette.textSecondary,
-              ),
-            ),
+            child: const Text('Cancel', style: TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.w600)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColorPalette.error500,
+              backgroundColor: const Color(0xFFEF4444),
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-              ),
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
             child: const Text('Sign Out'),
           ),
@@ -97,14 +71,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (mounted) {
         setState(() {
           _loggedIn = false;
-          _userId = null;
-          _name = null;
-          _phone = null;
         });
-        ViptoSnackbar.show(
-          context,
-          message: 'Signed out successfully.',
-          isSuccess: true,
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Signed out successfully.')),
         );
       }
     }
@@ -112,448 +81,263 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColorPalette.neutral50,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Top Bar
-            Container(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.md,
-              ),
-              color: AppColorPalette.surface,
-              child: Row(
-                children: [
-                  Text(
-                    'Profile & Account',
-                    style: AppTypography.h2.copyWith(
-                      color: AppColorPalette.textPrimary,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 22,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1, color: AppColorPalette.neutral200),
+    final displayName = _name ?? 'John Doe';
+    final displayEmail = _phone != null && _phone!.isNotEmpty ? '+91 $_phone' : 'john@example.com';
 
-            Expanded(
-              child: _loading
-                  ? const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColorPalette.primary500,
-                      ),
-                    )
-                  : SingleChildScrollView(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      physics: const BouncingScrollPhysics(),
-                      child: _loggedIn
-                          ? _LoggedInProfile(
-                              userId: _userId,
-                              name: _name ?? 'Vipto User',
-                              phone: _phone ?? '',
-                              onLogout: _logout,
-                            )
-                          : _GuestProfile(onLogin: () async {
-                              await showLoginBottomSheet(
-                                context,
-                                onSuccess: _load,
-                              );
-                            }),
-                    ),
-            ),
-          ],
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F7F4),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        title: const Text(
+          'Profile',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w900,
+            color: Color(0xFF0F172A),
+          ),
         ),
       ),
-    );
-  }
-}
-
-class _LoggedInProfile extends StatelessWidget {
-  final String? userId;
-  final String name;
-  final String phone;
-  final VoidCallback onLogout;
-
-  const _LoggedInProfile({
-    required this.userId,
-    required this.name,
-    required this.phone,
-    required this.onLogout,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final initials = name.isNotEmpty ? name[0].toUpperCase() : 'U';
-
-    return Column(
-      children: [
-        // User Identity Card
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          decoration: BoxDecoration(
-            color: AppColorPalette.surface,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: AppColorPalette.neutral200),
-            boxShadow: AppShadows.level1,
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      AppColorPalette.primary500,
-                      Color(0xFF162D91),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator(color: Color(0xFF071743)))
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              physics: const BouncingScrollPhysics(),
+              children: [
+                // 1. User Identity Header Card matching Screen 13
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.04),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
                     ],
                   ),
-                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  child: Row(
+                    children: [
+                      // Avatar circle with border
+                      Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: const Color(0xFFE2E8F0),
+                          border: Border.all(color: const Color(0xFF071743), width: 2),
+                        ),
+                        child: ClipOval(
+                          child: Container(
+                            color: const Color(0xFF071743),
+                            child: Center(
+                              child: Text(
+                                displayName[0].toUpperCase(),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              displayName,
+                              style: const TextStyle(
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              displayEmail,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: Color(0xFF64748B),
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      // Edit Profile Icon Button
+                      IconButton(
+                        onPressed: () {
+                          if (!_loggedIn) {
+                            showLoginBottomSheet(context, onSuccess: _load);
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Profile edit modal.')),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.edit_outlined, size: 20, color: Color(0xFF475569)),
+                      ),
+                    ],
+                  ),
                 ),
-                child: Center(
+
+                const SizedBox(height: 20),
+
+                // 2. Menu Navigation Options Card matching Screen 13
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Column(
+                    children: [
+                      _ProfileMenuItem(
+                        icon: Icons.receipt_long_outlined,
+                        title: 'My Orders',
+                        onTap: () {
+                          // View active and past reservations
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Switch to Orders tab to track live pickup holds.')),
+                          );
+                        },
+                      ),
+
+                      const Divider(height: 1, indent: 52, color: Color(0xFFF1F5F9)),
+                      _ProfileMenuItem(
+                        icon: Icons.notifications_outlined,
+                        title: 'Price Alerts',
+                        onTap: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Price drop alerts active for your saved wishlist items.')),
+                          );
+                        },
+                      ),
+                      const Divider(height: 1, indent: 52, color: Color(0xFFF1F5F9)),
+                      _ProfileMenuItem(
+                        icon: Icons.location_on_outlined,
+                        title: 'Addresses',
+                        onTap: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Current pickup zone: Koregaon Park, Pune.')),
+                          );
+                        },
+                      ),
+                      const Divider(height: 1, indent: 52, color: Color(0xFFF1F5F9)),
+                      _ProfileMenuItem(
+                        icon: Icons.help_outline_rounded,
+                        title: 'Help & Support',
+                        onTap: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Support helpline: +91 98765 43210 (10 AM - 8 PM).')),
+                          );
+                        },
+                      ),
+                      const Divider(height: 1, indent: 52, color: Color(0xFFF1F5F9)),
+                      _ProfileMenuItem(
+                        icon: Icons.settings_outlined,
+                        title: 'Settings',
+                        onTap: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Push notifications & location permissions enabled.')),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                // 3. Auth Actions Card (Sign Out / Sign In)
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: _loggedIn
+                      ? _ProfileMenuItem(
+                          icon: Icons.logout_rounded,
+                          title: 'Sign Out',
+                          iconColor: const Color(0xFFEF4444),
+                          textColor: const Color(0xFFEF4444),
+                          showChevron: false,
+                          onTap: _logout,
+                        )
+                      : _ProfileMenuItem(
+                          icon: Icons.login_rounded,
+                          title: 'Sign In With Phone',
+                          iconColor: const Color(0xFF13B981),
+                          textColor: const Color(0xFF13B981),
+                          showChevron: false,
+                          onTap: () => showLoginBottomSheet(context, onSuccess: _load),
+                        ),
+                ),
+
+                const SizedBox(height: 24),
+
+                // App Version info
+                const Center(
                   child: Text(
-                    initials,
-                    style: AppTypography.displayLarge.copyWith(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
+                    'Vipto v3.2.0 · Local Commerce Discovery',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: Color(0xFF94A3B8),
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      style: AppTypography.title.copyWith(
-                        color: AppColorPalette.textPrimary,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      phone.isNotEmpty ? '+91 $phone' : 'Phone verified',
-                      style: AppTypography.caption.copyWith(
-                        color: AppColorPalette.textSecondary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColorPalette.success50,
-                        borderRadius: BorderRadius.circular(AppRadius.full),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.check_circle_rounded,
-                            size: 12,
-                            color: AppColorPalette.successDark,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Active Customer',
-                            style: AppTypography.caption.copyWith(
-                              color: AppColorPalette.successDark,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 10,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-
-        // Live stats card
-        if (userId != null)
-          StreamBuilder<List<RequestModel>>(
-            stream: FirestoreService.instance.streamUserRequests(userId!),
-            builder: (context, snapshot) {
-              final requests = snapshot.data ?? [];
-              final confirmed = requests
-                  .where((r) => r.status.toLowerCase() == 'confirmed')
-                  .length;
-
-              return Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: AppColorPalette.surface,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(color: AppColorPalette.neutral200),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        children: [
-                          Text(
-                            '${requests.length}',
-                            style: AppTypography.displayLarge.copyWith(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                              color: AppColorPalette.primary500,
-                            ),
-                          ),
-                          Text(
-                            'Total Inquiries',
-                            style: AppTypography.caption.copyWith(
-                              color: AppColorPalette.textSecondary,
-                              fontSize: 11,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      width: 1,
-                      height: 32,
-                      color: AppColorPalette.neutral200,
-                    ),
-                    Expanded(
-                      child: Column(
-                        children: [
-                          Text(
-                            '$confirmed',
-                            style: AppTypography.displayLarge.copyWith(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                              color: AppColorPalette.successDark,
-                            ),
-                          ),
-                          Text(
-                            'Confirmed In-Stock',
-                            style: AppTypography.caption.copyWith(
-                              color: AppColorPalette.textSecondary,
-                              fontSize: 11,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        const SizedBox(height: AppSpacing.md),
-
-        // Settings / App Info Container
-        Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: AppColorPalette.surface,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: AppColorPalette.neutral200),
-            boxShadow: AppShadows.level1,
-          ),
-          child: Column(
-            children: [
-              _SettingTile(
-                icon: Icons.shield_outlined,
-                title: 'Privacy Policy',
-                subtitle: 'Data usage & location policies',
-                onTap: () => Navigator.pushNamed(context, AppRoutes.privacyPolicy),
-              ),
-              const Divider(height: 1, color: AppColorPalette.neutral200),
-              const _SettingTile(
-                icon: Icons.info_outline_rounded,
-                title: 'Vipto Customer App',
-                subtitle: 'Version 1.0.0 (Production Build)',
-                onTap: null,
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: AppSpacing.xxl),
-
-        // Sign Out Button
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: onLogout,
-            icon: const Icon(
-              Icons.logout_rounded,
-              size: 18,
-              color: AppColorPalette.error500,
+              ],
             ),
-            label: Text(
-              'Sign Out',
-              style: AppTypography.labelLarge.copyWith(
-                color: AppColorPalette.error500,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            style: OutlinedButton.styleFrom(
-              side: const BorderSide(
-                color: AppColorPalette.error200,
-                width: 1.2,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
-              padding: const EdgeInsets.symmetric(vertical: 14),
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.mega),
-      ],
     );
   }
 }
 
-class _SettingTile extends StatelessWidget {
+class _ProfileMenuItem extends StatelessWidget {
   final IconData icon;
   final String title;
-  final String subtitle;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
+  final Color iconColor;
+  final Color textColor;
+  final bool showChevron;
 
-  const _SettingTile({
+  const _ProfileMenuItem({
     required this.icon,
     required this.title,
-    required this.subtitle,
-    this.onTap,
+    required this.onTap,
+    this.iconColor = const Color(0xFF334155),
+    this.textColor = const Color(0xFF0F172A),
+    this.showChevron = true,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.md,
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: AppColorPalette.neutral100,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                ),
-                child: Icon(
-                  icon,
-                  size: 20,
-                  color: AppColorPalette.primary500,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: AppTypography.labelLarge.copyWith(
-                        color: AppColorPalette.textPrimary,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
-                      ),
-                    ),
-                    Text(
-                      subtitle,
-                      style: AppTypography.caption.copyWith(
-                        color: AppColorPalette.textSecondary,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (onTap != null)
-                const Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  size: 14,
-                  color: AppColorPalette.textTertiary,
-                ),
-            ],
-          ),
+    return ListTile(
+      onTap: () {
+        HapticFeedback.lightImpact();
+        onTap();
+      },
+      leading: Icon(icon, size: 22, color: iconColor),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontSize: 14.5,
+          fontWeight: FontWeight.w700,
+          color: textColor,
         ),
       ),
-    );
-  }
-}
-
-class _GuestProfile extends StatelessWidget {
-  final VoidCallback onLogin;
-
-  const _GuestProfile({required this.onLogin});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        const SizedBox(height: AppSpacing.xl),
-        EmptyState(
-          icon: Icons.person_outline_rounded,
-          title: 'Guest Browsing Mode',
-          subtitle:
-              'Sign in to track real-time stock confirmations from stores, manage inquiries, and access full customer features.',
-          buttonLabel: 'Sign In / Register',
-          onButton: onLogin,
-        ),
-        const SizedBox(height: AppSpacing.xl),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          decoration: BoxDecoration(
-            color: AppColorPalette.surface,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: AppColorPalette.neutral200),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'About Vipto Concept',
-                style: AppTypography.title.copyWith(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                'Search online, confirm real-time stock availability with physical neighborhood stores, and purchase directly offline without waiting for delivery.',
-                style: AppTypography.body.copyWith(
-                  color: AppColorPalette.textSecondary,
-                  fontSize: 13,
-                  height: 1.5,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+      trailing: showChevron
+          ? const Icon(Icons.chevron_right_rounded, size: 20, color: Color(0xFF94A3B8))
+          : null,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
     );
   }
 }

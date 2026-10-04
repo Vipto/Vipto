@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,11 +6,15 @@ import 'package:flutter/services.dart';
 import '../../../core/routes/app_routes.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../models/product_with_shop.dart';
-import 'product_card.dart';
+import '../../../models/shop_model.dart';
+import '../../explore/explore_screen.dart';
+import '../../product_listing/product_listing_screen.dart';
+import '../../shop_detail/shop_detail_screen.dart';
 
-/// Complete discovery modules matching vipto_home_v3.html reference.
-/// Includes Live Banner, Popular Nearby scroller, 2-column "New this week" photo grid,
-/// Localized Spotlight, "Picked for you" scroller, Scale & Trust statement, and Store List.
+/// Complete discovery modules matching the reference UI:
+/// 1. "Explore stores near you" mint promo banner with 3D map illustration
+/// 2. "Nearby stores" horizontal cards with storefront photos, distance pills, and operating status
+/// 3. "Popular near you" horizontal cards with ratings, stock pills, and "Ask price" CTAs
 class HomeDiscoveryModules extends StatelessWidget {
   final List<ProductWithShop> products;
   final ValueChanged<String>? onCategorySelected;
@@ -24,167 +29,119 @@ class HomeDiscoveryModules extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (products.isEmpty) return const SizedBox.shrink();
-
-    final popularNearby = products.take(6).toList();
-    final pickedForYou = products.reversed.take(6).toList();
-    final count = products.length;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 1. LIVE BANNER
+        const SizedBox(height: 12),
+
+        // 1. "EXPLORE STORES NEAR YOU" PROMO BANNER
         Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.lg, AppSpacing.xl, 0),
-          child: _LiveBanner(totalCount: count),
-        ),
-
-        // 2. POPULAR NEARBY
-        const SizedBox(height: AppSpacing.xxl),
-        _SectionHeader(
-          title: 'Popular nearby',
-          subtitle: 'Frequently checked at stores around you',
-          onSeeAll: () {},
-        ),
-        const SizedBox(height: AppSpacing.md),
-        _ProductScroller(products: popularNearby),
-
-        // 3. NEW THIS WEEK (2-Column Photo Grid)
-        const SizedBox(height: AppSpacing.xxl),
-        _SectionHeader(
-          title: 'New this week',
-          subtitle: 'Stores that just went live near Koregaon Park',
-        ),
-        const SizedBox(height: AppSpacing.md),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-          child: _NewThisWeekPhotoGrid(),
-        ),
-
-        // 4. SPOTLIGHT
-        const SizedBox(height: AppSpacing.xxl),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-          child: _LocalizedSpotlightBanner(
-            onTap: onSpotlightTapped,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: _ExploreStoresPromoBanner(
+            onTap: () {
+              HapticFeedback.lightImpact();
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const ExploreScreen(initialSubTab: 1),
+                ),
+              );
+            },
           ),
         ),
 
-        // 5. PICKED FOR YOU
-        const SizedBox(height: AppSpacing.xxl),
-        _SectionHeader(
-          title: 'Picked for you',
-          subtitle: "Based on what you've searched lately",
-          onSeeAll: () {},
-        ),
-        const SizedBox(height: AppSpacing.md),
-        _ProductScroller(products: pickedForYou),
+        const SizedBox(height: 24),
 
-        // 6. TRUSTED STORES NEARBY & SCALE STATEMENT
-        const SizedBox(height: AppSpacing.xxl),
+        // 2. "NEARBY STORES" SECTION
         _SectionHeader(
-          title: 'Trusted stores nearby',
-          subtitle: 'Fast, consistently accurate responses',
+          title: 'Nearby stores',
+          onSeeAll: () {
+            HapticFeedback.lightImpact();
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const ExploreScreen(initialSubTab: 1),
+              ),
+            );
+          },
         ),
-        const SizedBox(height: AppSpacing.sm),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: const [
-              _ScaleTrustLine(locality: 'Koregaon Park', storeCount: 38),
-              SizedBox(height: AppSpacing.sm),
-              _TrustedStoreList(),
-            ],
-          ),
-        ),
+        const SizedBox(height: 12),
+        const _NearbyStoresCarousel(),
 
-        // 7. RECENTLY VIEWED
-        const SizedBox(height: AppSpacing.xxl),
+        const SizedBox(height: 24),
+
+        // 3. "POPULAR NEAR YOU" SECTION
         _SectionHeader(
-          title: 'Recently viewed',
-          subtitle: '',
+          title: 'Popular near you',
+          onSeeAll: () {
+            HapticFeedback.lightImpact();
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const ProductListingScreen(
+                  title: 'Popular near you',
+                ),
+              ),
+            );
+          },
         ),
-        const SizedBox(height: AppSpacing.sm),
-        const _RecentlyViewedRail(),
+        const SizedBox(height: 12),
+        _PopularNearYouCarousel(products: products),
 
-        const SizedBox(height: AppSpacing.xl),
+        const SizedBox(height: 20),
       ],
     );
   }
 }
 
-// ── SECTION HEADER ────────────────────────────────────────────────────────
+// ── SECTION HEADER (TITLE + "SEE ALL >") ───────────────────────────────────
 class _SectionHeader extends StatelessWidget {
   final String title;
-  final String subtitle;
   final VoidCallback? onSeeAll;
 
   const _SectionHeader({
     required this.title,
-    required this.subtitle,
     this.onSeeAll,
   });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: AppTypography.h2.copyWith(
-                    color: AppColorPalette.ink,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-                if (subtitle.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: AppTypography.bodySmall.copyWith(
-                      color: AppColorPalette.inkSoft,
-                      fontSize: 12.5,
-                    ),
-                  ),
-                ],
-              ],
+          Text(
+            title,
+            style: const TextStyle(
+              color: Color(0xFF0F172A),
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.3,
             ),
           ),
           if (onSeeAll != null)
-            InkWell(
+            GestureDetector(
               onTap: onSeeAll,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'See all',
-                      style: AppTypography.labelSmall.copyWith(
-                        color: AppColorPalette.navy700,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12.5,
-                      ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: const [
+                  Text(
+                    'See all',
+                    style: TextStyle(
+                      color: Color(0xFF475569),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
                     ),
-                    const SizedBox(width: 3),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      size: 14,
-                      color: AppColorPalette.navy700,
-                    ),
-                  ],
-                ),
+                  ),
+                  SizedBox(width: 2),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 16,
+                    color: Color(0xFF475569),
+                  ),
+                ],
               ),
             ),
         ],
@@ -193,164 +150,292 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-// ── 1. LIVE BANNER ─────────────────────────────────────────────────────────
-class _LiveBanner extends StatelessWidget {
-  final int totalCount;
+// ── 1. "EXPLORE STORES NEAR YOU" PROMO BANNER ──────────────────────────────
+class _ExploreStoresPromoBanner extends StatelessWidget {
+  final VoidCallback onTap;
 
-  const _LiveBanner({required this.totalCount});
+  const _ExploreStoresPromoBanner({required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final count = totalCount > 0 ? totalCount : 36;
-
     return Container(
-      padding: const EdgeInsets.all(16),
+      height: 122,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
           colors: [
-            AppColorPalette.navy900,
-            AppColorPalette.navy700,
+            Color(0xFFE8F8F0),
+            Color(0xFFD6F2E2),
           ],
         ),
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: AppShadows.level2,
-      ),
-      child: Row(
-        children: [
-          // Glyph icon
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(13),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.14),
-              ),
-            ),
-            child: const Icon(
-              Icons.star_rounded,
-              color: Colors.white,
-              size: 22,
-            ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: const Color(0xFFBCE7D0),
+          width: 1.1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF10B981).withValues(alpha: 0.08),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
           ),
-          const SizedBox(width: 14),
-          // Copy
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Row(
+          children: [
+            // Left Copy & Action Button
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      '$count',
-                      style: AppTypography.monoData.copyWith(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                        color: AppColorPalette.mint,
+                    const Text(
+                      'Explore\nstores near you',
+                      style: TextStyle(
+                        color: Color(0xFF0F172A),
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        height: 1.15,
+                        letterSpacing: -0.3,
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        'products live near you',
-                        style: AppTypography.body.copyWith(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Shop offline, without the guesswork',
+                      style: TextStyle(
+                        color: Color(0xFF475569),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 8),
+                    GestureDetector(
+                      onTap: onTap,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0B132B),
+                          borderRadius: BorderRadius.circular(AppRadius.full),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.25),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: const [
+                            Text(
+                              'View nearby stores',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            SizedBox(width: 4),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 13,
+                              color: Colors.white,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'Updated 4 minutes ago from local stores',
-                  style: AppTypography.captionSmall.copyWith(
-                    color: Colors.white.withValues(alpha: 0.60),
-                    fontSize: 12,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          // Live badge
-          Container(
-            padding: const EdgeInsets.fromLTRB(8, 5, 10, 5),
-            decoration: BoxDecoration(
-              color: AppColorPalette.mint.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(AppRadius.full),
-              border: Border.all(
-                color: AppColorPalette.mint.withValues(alpha: 0.40),
               ),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: const BoxDecoration(
-                    color: AppColorPalette.mint,
-                    shape: BoxShape.circle,
-                  ),
+
+            // Right 3D Phone Map Graphic
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: SizedBox(
+                width: 104,
+                height: 100,
+                child: CustomPaint(
+                  painter: _PromoMapPhonePainter(),
                 ),
-                const SizedBox(width: 5),
-                Text(
-                  'Live',
-                  style: AppTypography.labelSmall.copyWith(
-                    color: const Color(0xFFBFF3E1),
-                    fontWeight: FontWeight.w700,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-// ── HORIZONTAL PRODUCT SCROLLER ────────────────────────────────────────────
-class _ProductScroller extends StatelessWidget {
-  final List<ProductWithShop> products;
+class _PromoMapPhonePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
 
-  const _ProductScroller({required this.products});
+    // Angled Phone Frame
+    final phonePaint = Paint()..color = const Color(0xFF1E293B);
+    final phoneRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(w * 0.52, h * 0.5), width: w * 0.68, height: h * 0.86),
+      const Radius.circular(12),
+    );
+    canvas.save();
+    canvas.translate(w * 0.52, h * 0.5);
+    canvas.rotate(math.pi / 18);
+    canvas.translate(-w * 0.52, -h * 0.5);
+
+    // Drop shadow
+    canvas.drawRRect(
+      phoneRect,
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.15)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+    );
+    canvas.drawRRect(phoneRect, phonePaint);
+
+    // Phone Screen (Map green surface)
+    final screenRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(w * 0.52, h * 0.5), width: w * 0.61, height: h * 0.78),
+      const Radius.circular(9),
+    );
+    canvas.drawRRect(screenRect, Paint()..color = const Color(0xFFE2F5EA));
+
+    // Map road grid lines
+    final roadPaint = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 3;
+    canvas.drawLine(Offset(w * 0.28, h * 0.3), Offset(w * 0.78, h * 0.7), roadPaint);
+    canvas.drawLine(Offset(w * 0.28, h * 0.6), Offset(w * 0.74, h * 0.3), roadPaint);
+
+    // Large Green Location Pin
+    final pinPaint = Paint()..color = const Color(0xFF10B981);
+    final pinCenter = Offset(w * 0.50, h * 0.42);
+    canvas.drawCircle(pinCenter, 12, pinPaint);
+    canvas.drawCircle(pinCenter, 5.5, Paint()..color = Colors.white);
+
+    // Little floating shop badge (Vipto)
+    final badgePaint = Paint()..color = const Color(0xFF0F172A);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(w * 0.26, h * 0.68), width: 30, height: 16),
+        const Radius.circular(5),
+      ),
+      badgePaint,
+    );
+
+    // Little red shop badge
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(w * 0.76, h * 0.66), width: 20, height: 16),
+        const Radius.circular(5),
+      ),
+      Paint()..color = const Color(0xFFEF4444),
+    );
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+// ── 2. "NEARBY STORES" HORIZONTAL CAROUSEL ─────────────────────────────────
+class _NearbyStoresCarousel extends StatelessWidget {
+  const _NearbyStoresCarousel();
+
+  static final List<ShopModel> _sampleNearbyStores = [
+    ShopModel(
+      shopId: 'nearby-stridehouse',
+      shopName: 'StrideHouse',
+      ownerId: 'owner-stridehouse',
+      phone: '+919876543210',
+      address: 'Lane 7, Koregaon Park, Pune',
+      category: 'Footwear · Sportswear',
+      isVerified: 'true',
+      createdAt: '2023-01-01',
+      lat: '18.5362',
+      lng: '73.8940',
+      rating: 4.8,
+      reviewCount: 142,
+      bannerUrl: 'https://images.unsplash.com/photo-1556906781-9a412961c28c?w=500&auto=format&fit=crop',
+      logoUrl: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=120&auto=format&fit=crop',
+      responseTime: 'Replies in ~5 min',
+      openingHours: '10:00 AM - 10:00 PM',
+      landmark: 'Opposite Starbucks',
+      about: 'Premium athletic footwear and sportswear specialist with authentic local stock.',
+    ),
+    ShopModel(
+      shopId: 'nearby-byteworks',
+      shopName: 'ByteWorks',
+      ownerId: 'owner-byteworks',
+      phone: '+919876543211',
+      address: 'North Main Road, Koregaon Park, Pune',
+      category: 'Electronics · Accessories',
+      isVerified: 'true',
+      createdAt: '2023-02-01',
+      lat: '18.5380',
+      lng: '73.8955',
+      rating: 4.7,
+      reviewCount: 98,
+      bannerUrl: 'https://images.unsplash.com/photo-1550009158-9ebf69173e03?w=500&auto=format&fit=crop',
+      logoUrl: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=120&auto=format&fit=crop',
+      responseTime: 'Replies in ~8 min',
+      openingHours: '10:30 AM - 09:00 PM',
+      landmark: 'Next to Cafe Peter',
+      about: 'Authorized local electronics store offering laptops, audio devices, and verified peripherals.',
+    ),
+    ShopModel(
+      shopId: 'nearby-wick-willow',
+      shopName: 'Wick & Willow',
+      ownerId: 'owner-wickwillow',
+      phone: '+919876543212',
+      address: 'South Main Road, Koregaon Park, Pune',
+      category: 'Home · Gifting',
+      isVerified: 'true',
+      createdAt: '2023-03-01',
+      lat: '18.5345',
+      lng: '73.8920',
+      rating: 4.9,
+      reviewCount: 84,
+      bannerUrl: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?w=500&auto=format&fit=crop',
+      logoUrl: 'https://images.unsplash.com/photo-1534349762230-e0cadf78f5da?w=120&auto=format&fit=crop',
+      responseTime: 'Replies in ~3 min',
+      openingHours: '11:00 AM - 08:00 PM',
+      landmark: 'Near German Bakery',
+      about: 'Artisanal home decor, handcrafted candles, and personalized gifting boutique.',
+    ),
+  ];
+
+  static const List<String> _distances = ['0.6 km', '1.2 km', '1.4 km'];
+  static const List<String> _closingTimes = ['Open till 10 PM', 'Open till 9 PM', 'Open till 8 PM'];
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 318,
+      height: 204,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-        itemCount: products.length,
-        separatorBuilder: (context, index) => const SizedBox(width: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: _sampleNearbyStores.length,
+        separatorBuilder: (context, index) => const SizedBox(width: 12),
         itemBuilder: (context, index) {
-          final item = products[index];
-          return ProductCard(
-            item: item,
-            index: index,
-            isHorizontal: true,
-            onTap: () {
-              Navigator.pushNamed(
-                context,
-                AppRoutes.productDetail,
-                arguments: item,
-              );
-            },
+          final shop = _sampleNearbyStores[index];
+          final distance = _distances[index];
+          final closing = _closingTimes[index];
+
+          return _NearbyStoreCard(
+            shop: shop,
+            distance: distance,
+            closingTime: closing,
           );
         },
       ),
@@ -358,650 +443,569 @@ class _ProductScroller extends StatelessWidget {
   }
 }
 
-// ── 3. NEW THIS WEEK PHOTO GRID ────────────────────────────────────────────
-class _NewThisWeekPhotoGrid extends StatelessWidget {
-  const _NewThisWeekPhotoGrid();
+class _NearbyStoreCard extends StatelessWidget {
+  final ShopModel shop;
+  final String distance;
+  final String closingTime;
 
-  static const List<_NewStoreTileData> _tiles = [
-    _NewStoreTileData(
-      name: 'Wick & Willow',
-      sub: 'Home fragrance · 1.4 km',
-      // Real asset placeholder seed - swap with cloud store exterior photo
-      photoUrl: 'https://picsum.photos/seed/vipto-store-fashion/400/300',
+  const _NearbyStoreCard({
+    required this.shop,
+    required this.distance,
+    required this.closingTime,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.lightImpact();
+        Navigator.pushNamed(
+          context,
+          AppRoutes.shopDetail,
+          arguments: ShopDetailArgs(
+            shop: shop,
+            distanceLabel: distance,
+            distanceKm: double.tryParse(distance.replaceAll(' km', '')) ?? 1.0,
+          ),
+        );
+      },
+      child: Container(
+        width: 216,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: const Color(0xFFE2E8F0),
+            width: 1.1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Storefront Photo with Distance Badge
+            SizedBox(
+              height: 105,
+              width: double.infinity,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  CachedNetworkImage(
+                    imageUrl: shop.bannerImageUrl,
+                    fit: BoxFit.cover,
+                    placeholder: (context, url) => Container(color: const Color(0xFFF1F5F9)),
+                    errorWidget: (context, url, error) => Container(
+                      color: const Color(0xFF1E293B),
+                      child: const Center(
+                        child: Icon(Icons.storefront_rounded, color: Colors.white70, size: 36),
+                      ),
+                    ),
+                  ),
+
+                  // Distance Pill on bottom-left of image
+                  Positioned(
+                    left: 8,
+                    bottom: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.94),
+                        borderRadius: BorderRadius.circular(AppRadius.full),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.15),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.location_on_rounded,
+                            size: 11,
+                            color: Color(0xFF10B981),
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            distance,
+                            style: const TextStyle(
+                              color: Color(0xFF0F172A),
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Store Info Details
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Store Name + Blue Verified Checkmark + Chevron
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          shop.shopName,
+                          style: const TextStyle(
+                            color: Color(0xFF0F172A),
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(
+                        Icons.verified_rounded,
+                        size: 14,
+                        color: Color(0xFF2563EB),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 16,
+                        color: Color(0xFF94A3B8),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+
+                  // Category Subtitle
+                  Text(
+                    shop.category,
+                    style: const TextStyle(
+                      color: Color(0xFF64748B),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 6),
+
+                  // Open Status Badge
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFECFDF5),
+                      borderRadius: BorderRadius.circular(AppRadius.full),
+                      border: Border.all(color: const Color(0xFFA7F3D0)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.schedule_rounded,
+                          size: 11,
+                          color: Color(0xFF059669),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          closingTime,
+                          style: const TextStyle(
+                            color: Color(0xFF059669),
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── 3. "POPULAR NEAR YOU" HORIZONTAL CAROUSEL ──────────────────────────────
+class _PopularNearYouCarousel extends StatelessWidget {
+  final List<ProductWithShop> products;
+
+  const _PopularNearYouCarousel({required this.products});
+
+  static final List<_PopularItemData> _referencePopularItems = [
+    const _PopularItemData(
+      name: 'Wireless Earbuds',
+      storeName: 'ByteWorks',
+      distance: '1.2 km',
+      price: '₹2,999',
+      rating: '4.7',
+      imageUrl: 'https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=400&auto=format&fit=crop',
     ),
-    _NewStoreTileData(
-      name: 'CircuitBox',
-      sub: 'Electronics · 0.8 km',
-      // Real asset placeholder seed - swap with cloud store exterior photo
-      photoUrl: 'https://picsum.photos/seed/vipto-store-electronics/400/300',
+    const _PopularItemData(
+      name: 'Running Shoes',
+      storeName: 'StrideHouse',
+      distance: '0.6 km',
+      price: '₹4,499',
+      rating: '4.6',
+      imageUrl: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400&auto=format&fit=crop',
     ),
-    _NewStoreTileData(
-      name: 'Green Basket',
-      sub: 'Grocery · 1.1 km',
-      // Real asset placeholder seed - swap with cloud store exterior photo
-      photoUrl: 'https://picsum.photos/seed/vipto-store-grocery/400/300',
+    const _PopularItemData(
+      name: 'Smart Watch',
+      storeName: 'Gadgets Hub',
+      distance: '1.8 km',
+      price: '₹4,999',
+      rating: '4.8',
+      imageUrl: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&auto=format&fit=crop',
     ),
-    _NewStoreTileData(
-      name: 'FitStop Sports',
-      sub: 'Sportswear · 2.0 km',
-      // Real asset placeholder seed - swap with cloud store exterior photo
-      photoUrl: 'https://picsum.photos/seed/vipto-store-sports/400/300',
+    const _PopularItemData(
+      name: 'Home Decor Planter',
+      storeName: 'Wick & Willow',
+      distance: '1.4 km',
+      price: '₹1,299',
+      rating: '4.5',
+      imageUrl: 'https://images.unsplash.com/photo-1485955900006-10f4d324d411?w=400&auto=format&fit=crop',
     ),
   ];
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            children: [
-              _StorePhotoTile(data: _tiles[0]),
-              const SizedBox(height: 10),
-              _StorePhotoTile(data: _tiles[2]),
-            ],
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            children: [
-              _StorePhotoTile(data: _tiles[1]),
-              const SizedBox(height: 10),
-              _StorePhotoTile(data: _tiles[3]),
-            ],
-          ),
-        ),
-      ],
+    return SizedBox(
+      height: 254,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: _referencePopularItems.length,
+        separatorBuilder: (context, index) => const SizedBox(width: 12),
+        itemBuilder: (context, index) {
+          final item = _referencePopularItems[index];
+          // Match with actual database product if available
+          final matchingPws = products.isNotEmpty ? products[index % products.length] : null;
+
+          return _PopularProductCard(
+            data: item,
+            matchingPws: matchingPws,
+          );
+        },
+      ),
     );
   }
 }
 
-class _NewStoreTileData {
+class _PopularItemData {
   final String name;
-  final String sub;
-  final String photoUrl;
+  final String storeName;
+  final String distance;
+  final String price;
+  final String rating;
+  final String imageUrl;
 
-  const _NewStoreTileData({
+  const _PopularItemData({
     required this.name,
-    required this.sub,
-    required this.photoUrl,
+    required this.storeName,
+    required this.distance,
+    required this.price,
+    required this.rating,
+    required this.imageUrl,
   });
 }
 
-class _StorePhotoTile extends StatefulWidget {
-  final _NewStoreTileData data;
+class _PopularProductCard extends StatefulWidget {
+  final _PopularItemData data;
+  final ProductWithShop? matchingPws;
 
-  const _StorePhotoTile({required this.data});
+  const _PopularProductCard({
+    required this.data,
+    this.matchingPws,
+  });
 
   @override
-  State<_StorePhotoTile> createState() => _StorePhotoTileState();
+  State<_PopularProductCard> createState() => _PopularProductCardState();
 }
 
-class _StorePhotoTileState extends State<_StorePhotoTile> {
-  bool _isPressed = false;
+class _PopularProductCardState extends State<_PopularProductCard> {
+  bool _isFavorite = false;
+
+  void _openDetails() {
+    HapticFeedback.lightImpact();
+    if (widget.matchingPws != null) {
+      Navigator.pushNamed(
+        context,
+        AppRoutes.productDetail,
+        arguments: widget.matchingPws,
+      );
+    }
+  }
+
+  void _askPrice() {
+    HapticFeedback.mediumImpact();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Checking live in-store price for ${widget.data.name} at ${widget.data.storeName}...'),
+        backgroundColor: const Color(0xFF0F172A),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+    if (widget.matchingPws != null) {
+      Navigator.pushNamed(
+        context,
+        AppRoutes.productDetail,
+        arguments: widget.matchingPws,
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final data = widget.data;
 
     return GestureDetector(
-      onTapDown: (_) => setState(() => _isPressed = true),
-      onTapUp: (_) => setState(() => _isPressed = false),
-      onTapCancel: () => setState(() => _isPressed = false),
-      onTap: () {
-        HapticFeedback.lightImpact();
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(Icons.storefront_rounded, color: AppColorPalette.mint, size: 18),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    '${data.name} just went live nearby',
-                    style: AppTypography.bodySmall.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
+      onTap: _openDetails,
+      child: Container(
+        width: 156,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: const Color(0xFFE2E8F0),
+            width: 1.1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
             ),
-            backgroundColor: AppColorPalette.navy800,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            duration: const Duration(seconds: 2),
-          ),
-        );
-      },
-      child: AnimatedScale(
-        scale: _isPressed ? 0.96 : 1.0,
-        duration: const Duration(milliseconds: 140),
-        curve: Curves.easeOutCubic,
-        child: Container(
-          height: 118,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            boxShadow: AppShadows.level1,
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // Background photo
-              CachedNetworkImage(
-                imageUrl: data.photoUrl,
-                fit: BoxFit.cover,
-                placeholder: (context, url) => Container(color: AppColorPalette.neutral100),
-                errorWidget: (context, url, error) => Container(color: AppColorPalette.navy800),
-              ),
-              // Gradient overlay
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.transparent,
-                        AppColorPalette.navy900.withValues(alpha: 0.76),
-                      ],
-                      stops: const [0.4, 1.0],
-                    ),
-                  ),
-                ),
-              ),
-              // NEW badge (Top-Left)
-              Positioned(
-                top: 8,
-                left: 8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColorPalette.mint.withValues(alpha: 0.92),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    'NEW',
-                    style: AppTypography.labelSmall.copyWith(
-                      color: const Color(0xFF08281D),
-                      fontWeight: FontWeight.w800,
-                      fontSize: 9.5,
-                    ),
-                  ),
-                ),
-              ),
-              // Tile copy (Bottom-Left)
-              Positioned(
-                left: 10,
-                right: 10,
-                bottom: 9,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      data.name,
-                      style: AppTypography.title.copyWith(
-                        color: Colors.white,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                        height: 1.25,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      data.sub,
-                      style: AppTypography.captionSmall.copyWith(
-                        color: Colors.white.withValues(alpha: 0.75),
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── 4. LOCALIZED SPOTLIGHT BANNER ──────────────────────────────────────────
-class _LocalizedSpotlightBanner extends StatelessWidget {
-  final VoidCallback? onTap;
-
-  const _LocalizedSpotlightBanner({this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            AppColorPalette.navy800,
-            AppColorPalette.navy600,
           ],
         ),
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: AppShadows.level2,
-      ),
-      child: Stack(
-        children: [
-          // Background decorative circle
-          Positioned(
-            right: -30,
-            top: -30,
-            child: IgnorePointer(
-              child: Container(
-                width: 130,
-                height: 130,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColorPalette.mint.withValues(alpha: 0.14),
-                ),
-              ),
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Tag
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColorPalette.mint.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(AppRadius.full),
-                  border: Border.all(
-                    color: AppColorPalette.mint.withValues(alpha: 0.35),
-                  ),
-                ),
-                child: Text(
-                  'Koregaon Park · Today',
-                  style: AppTypography.labelSmall.copyWith(
-                    color: const Color(0xFFBFF3E1),
-                    fontWeight: FontWeight.w800,
-                    fontSize: 11,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              // Heading
-              Text(
-                'Sunday market on North Main Road — 12 stores extending hours till 10 PM',
-                style: AppTypography.h3.copyWith(
-                  color: Colors.white,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  height: 1.3,
-                ),
-              ),
-              const SizedBox(height: 6),
-              // Subtitle
-              Text(
-                "Confirm what's in stock before you walk over.",
-                style: AppTypography.bodySmall.copyWith(
-                  color: Colors.white.withValues(alpha: 0.70),
-                  fontSize: 12.5,
-                ),
-              ),
-              const SizedBox(height: 14),
-              // Button
-              ElevatedButton(
-                onPressed: () {
-                  HapticFeedback.lightImpact();
-                  if (onTap != null) {
-                    onTap!();
-                  } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: const Text('Showing extended-hours stores in Koregaon Park'),
-                        backgroundColor: AppColorPalette.navy800,
-                        behavior: SnackBarBehavior.floating,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Product Image with Heart, Rating Badge and "In stock" Badge
+            SizedBox(
+              height: 114,
+              width: double.infinity,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  CachedNetworkImage(
+                    imageUrl: data.imageUrl,
+                    fit: BoxFit.cover,
+                    placeholder: (context, url) => Container(color: const Color(0xFFF8FAFC)),
+                    errorWidget: (context, url, error) => Container(
+                      color: const Color(0xFFF1F5F9),
+                      child: const Center(
+                        child: Icon(Icons.inventory_2_outlined, color: Colors.black38, size: 30),
                       ),
-                    );
-                  }
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: AppColorPalette.navy800,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                ),
-                child: Text(
-                  'See extended-hours stores',
-                  style: AppTypography.labelLarge.copyWith(
-                    color: AppColorPalette.navy800,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12.5,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── 6. SCALE & TRUST STATEMENT ─────────────────────────────────────────────
-class _ScaleTrustLine extends StatelessWidget {
-  final String locality;
-  final int storeCount;
-
-  const _ScaleTrustLine({
-    required this.locality,
-    required this.storeCount,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.check_circle_rounded,
-            size: 15,
-            color: AppColorPalette.mintDark,
-          ),
-          const SizedBox(width: 8),
-          Text(
-            '$storeCount verified stores within 2 km of $locality',
-            style: AppTypography.labelLarge.copyWith(
-              color: AppColorPalette.navy700,
-              fontWeight: FontWeight.w700,
-              fontSize: 12.5,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── TRUSTED STORE LIST ─────────────────────────────────────────────────────
-class _TrustedStoreList extends StatelessWidget {
-  const _TrustedStoreList();
-
-  static const List<_TrustedStoreData> _stores = [
-    _TrustedStoreData(
-      initials: 'SH',
-      name: 'StrideHouse',
-      tags: 'Footwear · Sportswear',
-      replyTime: 'Replies in ~5 min',
-      distanceInfo: '0.6 km · Open till 10 PM',
-      gradientColors: [Color(0xFF1C2E78), Color(0xFF0B1440)],
-    ),
-    _TrustedStoreData(
-      initials: 'BW',
-      name: 'ByteWorks',
-      tags: 'Laptops · Accessories · Repairs',
-      replyTime: 'Replies in ~12 min',
-      distanceInfo: '1.2 km · Open till 9 PM',
-      gradientColors: [Color(0xFFC4791F), Color(0xFF7A4A0E)],
-    ),
-    _TrustedStoreData(
-      initials: 'WW',
-      name: 'Wick & Willow',
-      tags: 'Home fragrance · Gifting',
-      replyTime: 'Replies in ~3 min',
-      distanceInfo: '1.4 km · Open till 8 PM',
-      gradientColors: [Color(0xFF8A3FC4), Color(0xFF4C1F72)],
-    ),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: _stores.map((store) => _TrustedStoreCard(store: store)).toList(),
-    );
-  }
-}
-
-class _TrustedStoreData {
-  final String initials;
-  final String name;
-  final String tags;
-  final String replyTime;
-  final String distanceInfo;
-  final List<Color> gradientColors;
-
-  const _TrustedStoreData({
-    required this.initials,
-    required this.name,
-    required this.tags,
-    required this.replyTime,
-    required this.distanceInfo,
-    required this.gradientColors,
-  });
-}
-
-class _TrustedStoreCard extends StatelessWidget {
-  final _TrustedStoreData store;
-
-  const _TrustedStoreCard({required this.store});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.lightImpact();
-        },
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppColorPalette.surface,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: AppColorPalette.line),
-            boxShadow: AppShadows.level1,
-          ),
-          child: Row(
-            children: [
-              // Store Avatar
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: store.gradientColors,
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  store.initials,
-                  style: AppTypography.title.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 16,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              // Store Info
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          store.name,
-                          style: AppTypography.title.copyWith(
-                            color: AppColorPalette.ink,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(width: 5),
-                        const Icon(
-                          Icons.verified_rounded,
-                          size: 14,
-                          color: AppColorPalette.navy600,
-                        ),
-                      ],
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      store.tags,
-                      style: AppTypography.captionSmall.copyWith(
-                        color: AppColorPalette.inkSoft,
-                        fontSize: 11.5,
+                  ),
+
+                  // Floating Circular Heart Favorite Button (Top-Right)
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: GestureDetector(
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        setState(() => _isFavorite = !_isFavorite);
+                      },
+                      child: Container(
+                        width: 26,
+                        height: 26,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.9),
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.15),
+                              blurRadius: 4,
+                              offset: const Offset(0, 1),
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          _isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                          size: 15,
+                          color: _isFavorite ? const Color(0xFFEF4444) : const Color(0xFF475569),
+                        ),
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 6),
-                    Row(
+                  ),
+
+                  // Bottom Rating Badge (Left) and In Stock Badge (Right)
+                  Positioned(
+                    left: 6,
+                    right: 6,
+                    bottom: 6,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        // Reply Chip
+                        // Rating Pill
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                           decoration: BoxDecoration(
-                            color: AppColorPalette.mintTint,
+                            color: Colors.white.withValues(alpha: 0.92),
                             borderRadius: BorderRadius.circular(AppRadius.full),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.1),
+                                blurRadius: 4,
+                              ),
+                            ],
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(
-                                Icons.access_time_rounded,
-                                size: 10,
-                                color: AppColorPalette.mintDark,
-                              ),
-                              const SizedBox(width: 4),
+                              const Icon(Icons.star_rounded, size: 12, color: Color(0xFFF59E0B)),
+                              const SizedBox(width: 2),
                               Text(
-                                store.replyTime,
-                                style: AppTypography.labelSmall.copyWith(
-                                  color: AppColorPalette.mintDark,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 10.5,
+                                data.rating,
+                                style: const TextStyle(
+                                  color: Color(0xFF0F172A),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            store.distanceInfo,
-                            style: AppTypography.captionSmall.copyWith(
-                              color: AppColorPalette.inkSoft,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
+
+                        // In stock pill
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF059669),
+                            borderRadius: BorderRadius.circular(AppRadius.full),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.15),
+                                blurRadius: 4,
+                              ),
+                            ],
+                          ),
+                          child: const Text(
+                            'In stock',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              const Icon(
-                Icons.chevron_right_rounded,
-                size: 18,
-                color: Color(0xFFC7C4B9),
+            ),
+
+            // Product Details
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Title
+                  Text(
+                    data.name,
+                    style: const TextStyle(
+                      color: Color(0xFF0F172A),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+
+                  // Store & Distance
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.location_on_rounded,
+                        size: 11,
+                        color: Color(0xFF10B981),
+                      ),
+                      const SizedBox(width: 2),
+                      Expanded(
+                        child: Text(
+                          '${data.storeName} · ${data.distance}',
+                          style: const TextStyle(
+                            color: Color(0xFF64748B),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+
+                  // Price
+                  Text(
+                    data.price,
+                    style: const TextStyle(
+                      color: Color(0xFF0F172A),
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+
+                  // "Ask price" Pill Button
+                  GestureDetector(
+                    onTap: _askPrice,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD1FAE5),
+                        borderRadius: BorderRadius.circular(AppRadius.full),
+                        border: Border.all(color: const Color(0xFFA7F3D0)),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: const [
+                          Icon(
+                            Icons.chat_bubble_outline_rounded,
+                            size: 12,
+                            color: Color(0xFF059669),
+                          ),
+                          SizedBox(width: 4),
+                          Text(
+                            'Ask price',
+                            style: TextStyle(
+                              color: Color(0xFF059669),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
-}
-
-// ── 7. RECENTLY VIEWED RAIL ────────────────────────────────────────────────
-class _RecentlyViewedRail extends StatelessWidget {
-  const _RecentlyViewedRail();
-
-  static const List<_RecentItemData> _items = [
-    _RecentItemData('Aero Runner', Icons.directions_run_rounded),
-    _RecentItemData('Slim Pro Laptop', Icons.laptop_mac_rounded),
-    _RecentItemData('Chrono Watch', Icons.watch_rounded),
-    _RecentItemData('Bass+ Earbuds', Icons.headphones_rounded),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 98,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-        itemCount: _items.length,
-        separatorBuilder: (context, index) => const SizedBox(width: 10),
-        itemBuilder: (context, index) {
-          final item = _items[index];
-          return SizedBox(
-            width: 78,
-            child: Column(
-              children: [
-                Container(
-                  width: 66,
-                  height: 66,
-                  decoration: BoxDecoration(
-                    color: AppColorPalette.surface,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColorPalette.line),
-                  ),
-                  alignment: Alignment.center,
-                  child: Icon(
-                    item.icon,
-                    size: 24,
-                    color: const Color(0xFFB7B3A6),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  item.label,
-                  style: AppTypography.captionSmall.copyWith(
-                    color: AppColorPalette.inkSoft,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    height: 1.2,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _RecentItemData {
-  final String label;
-  final IconData icon;
-
-  const _RecentItemData(this.label, this.icon);
 }

@@ -15,6 +15,7 @@ class HomePinnedHeader extends StatelessWidget {
   final ValueChanged<String>? onSearchSubmitted;
   final VoidCallback? onSearchClear;
   final ValueChanged<bool>? onSearchFocusChanged;
+  final VoidCallback? onSearchTap;
 
   const HomePinnedHeader({
     super.key,
@@ -26,6 +27,7 @@ class HomePinnedHeader extends StatelessWidget {
     this.onSearchSubmitted,
     this.onSearchClear,
     this.onSearchFocusChanged,
+    this.onSearchTap,
   });
 
   @override
@@ -34,9 +36,9 @@ class HomePinnedHeader extends StatelessWidget {
       color: AppColorPalette.canvas,
       padding: const EdgeInsets.fromLTRB(
         0,
-        10,
-        0,
         8,
+        0,
+        6,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -49,6 +51,7 @@ class HomePinnedHeader extends StatelessWidget {
               onQuerySubmitted: onSearchSubmitted,
               onClear: onSearchClear,
               onFocusChanged: onSearchFocusChanged,
+              onTap: onSearchTap,
             ),
           ),
           const SizedBox(height: 8),
@@ -73,6 +76,7 @@ class HomePinnedHeaderDelegate extends SliverPersistentHeaderDelegate {
   final ValueChanged<String>? onSearchSubmitted;
   final VoidCallback? onSearchClear;
   final ValueChanged<bool>? onSearchFocusChanged;
+  final VoidCallback? onSearchTap;
 
   HomePinnedHeaderDelegate({
     required this.searchController,
@@ -83,13 +87,14 @@ class HomePinnedHeaderDelegate extends SliverPersistentHeaderDelegate {
     this.onSearchSubmitted,
     this.onSearchClear,
     this.onSearchFocusChanged,
+    this.onSearchTap,
   });
 
   @override
-  double get minExtent => 138.0;
+  double get minExtent => 164.0;
 
   @override
-  double get maxExtent => 138.0;
+  double get maxExtent => 164.0;
 
   @override
   Widget build(
@@ -126,6 +131,7 @@ class HomePinnedHeaderDelegate extends SliverPersistentHeaderDelegate {
             onSearchSubmitted: onSearchSubmitted,
             onSearchClear: onSearchClear,
             onSearchFocusChanged: onSearchFocusChanged,
+            onSearchTap: onSearchTap,
           ),
         ),
       ),

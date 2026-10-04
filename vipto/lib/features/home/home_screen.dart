@@ -12,7 +12,6 @@ import 'widgets/home_header.dart';
 import 'widgets/home_motion.dart';
 import 'widgets/home_pinned_header.dart';
 import 'widgets/home_results_bar.dart';
-import 'widgets/home_search_bar.dart';
 import 'widgets/home_state_views.dart';
 import 'widgets/product_card.dart';
 import 'widgets/search_history_store.dart';
@@ -29,7 +28,6 @@ class _HomeScreenState extends State<HomeScreen> {
   List<ProductWithShop> _filtered = [];
   bool _loading = true;
   bool _refreshing = false;
-  bool _searchFocused = false;
   String? _error;
   String _selectedCategory = 'All';
   String _quickFilter = 'all'; // 'all', 'nearest', 'verified', 'under500'
@@ -48,7 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     // Calculate exact available column width in 2-column grid (padding AppSpacing.xl on sides, AppSpacing.md between)
     final double colWidth = (width - (AppSpacing.xl * 2) - AppSpacing.md) / 2;
-    final double targetCardHeight = textScale > 1.05 ? 336.0 : 318.0;
+    final double targetCardHeight = textScale > 1.05 ? 344.0 : 326.0;
     final double ratio = (colWidth / targetCardHeight).clamp(0.44, 0.58);
 
     return SliverGridDelegateWithFixedCrossAxisCount(
@@ -62,7 +60,6 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _searchController.addListener(_applyFilters);
     _loadProducts();
   }
 
@@ -128,8 +125,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _applyFilters() {
-    final query = _searchController.text.trim().toLowerCase();
-
     setState(() {
       var list = _allProducts.where((product) {
         final productCategory = product.product.category.trim().isEmpty
@@ -139,12 +134,6 @@ class _HomeScreenState extends State<HomeScreen> {
         final matchCategory =
             _selectedCategory == 'All' ||
             productCategory.toLowerCase() == _selectedCategory.toLowerCase();
-
-        final matchSearch =
-            query.isEmpty ||
-            product.product.name.toLowerCase().contains(query) ||
-            product.shop.shopName.toLowerCase().contains(query) ||
-            productCategory.toLowerCase().contains(query);
 
         // Quick filter checks
         if (_quickFilter == 'verified' && !product.shop.verified) {
@@ -156,7 +145,7 @@ class _HomeScreenState extends State<HomeScreen> {
           if (price > 500) return false;
         }
 
-        return matchCategory && matchSearch;
+        return matchCategory;
       }).toList();
 
       if (_quickFilter == 'nearest') {
@@ -180,21 +169,29 @@ class _HomeScreenState extends State<HomeScreen> {
     _applyFilters();
   }
 
-  Future<void> _onSearchSubmitted(String query) async {
-    await SearchHistoryStore.add(query);
-    setState(() => _searchFocused = false);
-    _applyFilters();
+  void _openSearchPage([String? query]) {
+    HapticFeedback.lightImpact();
+    Navigator.pushNamed(
+      context,
+      AppRoutes.search,
+      arguments: query,
+    );
   }
 
-  Future<void> _onRecentSearchSelected(String query) async {
-    _searchController.text = query;
-    _searchController.selection = TextSelection.collapsed(offset: query.length);
-    await _onSearchSubmitted(query);
+  Future<void> _onSearchSubmitted(String query) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      _openSearchPage();
+      return;
+    }
+    await SearchHistoryStore.add(trimmed);
+    if (mounted) {
+      _openSearchPage(trimmed);
+    }
   }
 
   void _clearSearch() {
     _searchController.clear();
-    _applyFilters();
   }
 
   void _clearFilters() {
@@ -211,8 +208,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final hasSearchQuery = _searchController.text.trim().isNotEmpty;
-    final isDiscoveryMode = !hasSearchQuery && _selectedCategory == 'All';
+    final isDiscoveryMode = _selectedCategory == 'All';
     final gridDelegate = _getResponsiveGridDelegate(context);
 
     return GestureDetector(
@@ -250,36 +246,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   categories: _categories,
                   selectedCategory: _selectedCategory,
                   onCategorySelected: _onCategoryChanged,
+                  onSearchTap: () => _openSearchPage(),
                   onSearchSubmitted: _onSearchSubmitted,
                   onSearchClear: _clearSearch,
-                  onSearchFocusChanged: (focused) {
-                    setState(() => _searchFocused = focused);
-                  },
                 ),
               ),
-              if (_searchFocused)
-                SliverToBoxAdapter(
-                  child: HomeStaggerReveal(
-                    baseDelay: const Duration(milliseconds: 20),
-                    distance: 10,
-                    child: HomeRecentSearchesSection(
-                      onSelect: _onRecentSearchSelected,
-                      onHistoryChanged: () => setState(() {}),
-                    ),
-                  ),
-                ),
-              if (!hasSearchQuery && !_searchFocused)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 4, bottom: 4),
-                    child: HomeSearchSuggestChips(
-                      onSelect: (query) {
-                        _searchController.text = query;
-                        _onSearchSubmitted(query);
-                      },
-                    ),
-                  ),
-                ),
               if (_loading)
                 _buildLoadingGrid(gridDelegate)
               else if (_error != null)
@@ -341,7 +312,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: HomeResultsBar(
                       resultCount: _filtered.length,
                       selectedCategory: _selectedCategory,
-                      hasSearchQuery: hasSearchQuery,
+                      hasSearchQuery: false,
                       onClearCategory: () => _onCategoryChanged('All'),
                       onClearSearch: _clearSearch,
                     ),

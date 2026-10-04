@@ -7,24 +7,52 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:vipto/main.dart';
+import 'package:vipto/core/theme/tokens.dart';
+import 'package:vipto/features/home/widgets/home_search_bar.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const ViptoCustomerApp());
+  test('Vipto Brand Design System Tokens Test', () {
+    // Verify brand design system values
+    expect(AppColorPalette.navy900.toARGB32(), const Color(0xFF050A22).toARGB32());
+    expect(AppColorPalette.mint.toARGB32(), const Color(0xFF2FCF9A).toARGB32());
+    expect(AppSpacing.md, 12.0);
+    expect(AppRadius.md, 14.0);
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  testWidgets('HomeSearchBar displays scan icon and rotating placeholders', (tester) async {
+    final controller = TextEditingController();
+    final focusNode = FocusNode();
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HomeSearchBar(
+            controller: controller,
+            focusNode: focusNode,
+          ),
+        ),
+      ),
+    );
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    // Initial placeholder: Search laptops…
+    expect(find.text('Search laptops…'), findsOneWidget);
+    expect(find.byIcon(Icons.qr_code_scanner_rounded), findsOneWidget);
+
+    // Advance 2.6s to trigger timer rotation
+    await tester.pump(const Duration(milliseconds: 2600));
+    await tester.pumpAndSettle();
+
+    // Rotated to: Wireless earbuds…
+    expect(find.text('Wireless earbuds…'), findsOneWidget);
+
+    // Advance another 2.6s
+    await tester.pump(const Duration(milliseconds: 2600));
+    await tester.pumpAndSettle();
+
+    // Rotated to: Products near you…
+    expect(find.text('Products near you…'), findsOneWidget);
+
+    controller.dispose();
+    focusNode.dispose();
   });
 }

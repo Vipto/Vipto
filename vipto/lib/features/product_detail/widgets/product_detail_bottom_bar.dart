@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -10,6 +11,7 @@ class ProductDetailBottomBar extends StatefulWidget {
   final bool requestLoading;
   final VoidCallback onCheckAvailability;
   final VoidCallback onVisitStore;
+  final VoidCallback? onReserveForPickup;
 
   const ProductDetailBottomBar({
     super.key,
@@ -17,6 +19,7 @@ class ProductDetailBottomBar extends StatefulWidget {
     required this.requestLoading,
     required this.onCheckAvailability,
     required this.onVisitStore,
+    this.onReserveForPickup,
   });
 
   @override
@@ -65,41 +68,47 @@ class _ProductDetailBottomBarState extends State<ProductDetailBottomBar>
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColorPalette.surface,
+        color: Colors.white.withValues(alpha: 0.88),
         border: const Border(
-          top: BorderSide(color: AppColorPalette.neutral200, width: 1),
+          top: BorderSide(color: AppColorPalette.line, width: 1),
         ),
         boxShadow: [
           BoxShadow(
             color: AppColorPalette.primaryDark.withValues(alpha: 0.08),
-            blurRadius: 20,
+            blurRadius: 24,
             offset: const Offset(0, -6),
           ),
         ],
       ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.lg,
-            AppSpacing.md,
-          ),
-          child: AnimatedSwitcher(
-            duration: AppAnimations.normal,
-            switchInCurve: AppAnimations.curveEmphasis,
-            switchOutCurve: AppAnimations.curveDismissal,
-            child: widget.requestSent
-                ? _SuccessBanner(
-                    scaleAnimation: _successScale,
-                    onVisitStore: widget.onVisitStore,
-                  )
-                : _ActionButtons(
-                    requestLoading: widget.requestLoading,
-                    onCheckAvailability: widget.onCheckAvailability,
-                    onVisitStore: widget.onVisitStore,
-                  ),
+      child: ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.md,
+              ),
+              child: AnimatedSwitcher(
+                duration: AppAnimations.normal,
+                switchInCurve: AppAnimations.curveEmphasis,
+                switchOutCurve: AppAnimations.curveDismissal,
+                child: widget.requestSent
+                    ? _SuccessBanner(
+                        scaleAnimation: _successScale,
+                        onVisitStore: widget.onVisitStore,
+                      )
+                    : _ActionButtons(
+                        requestLoading: widget.requestLoading,
+                        onCheckAvailability: widget.onCheckAvailability,
+                        onVisitStore: widget.onVisitStore,
+                        onReserveForPickup: widget.onReserveForPickup,
+                      ),
+              ),
+            ),
           ),
         ),
       ),
@@ -111,11 +120,13 @@ class _ActionButtons extends StatelessWidget {
   final bool requestLoading;
   final VoidCallback onCheckAvailability;
   final VoidCallback onVisitStore;
+  final VoidCallback? onReserveForPickup;
 
   const _ActionButtons({
     required this.requestLoading,
     required this.onCheckAvailability,
     required this.onVisitStore,
+    this.onReserveForPickup,
   });
 
   @override
@@ -124,12 +135,34 @@ class _ActionButtons extends StatelessWidget {
       key: const ValueKey('actions'),
       mainAxisSize: MainAxisSize.min,
       children: [
-        ViptoPrimaryButton(
-          label: requestLoading ? 'Sending Inquiry to Store...' : 'Check Availability',
-          icon: Icons.check_circle_outline_rounded,
-          isLoading: requestLoading,
-          isFullWidth: true,
-          onTap: requestLoading ? null : onCheckAvailability,
+        Row(
+          children: [
+            if (onReserveForPickup != null) ...[
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: onReserveForPickup,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF071743),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: const Text('Reserve Pickup', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              child: ViptoPrimaryButton(
+                label: requestLoading ? 'Checking...' : 'Check Stock',
+                icon: Icons.check_circle_outline_rounded,
+                isLoading: requestLoading,
+                isFullWidth: true,
+                onTap: requestLoading ? null : onCheckAvailability,
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
@@ -140,7 +173,7 @@ class _ActionButtons extends StatelessWidget {
           ),
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.xs),
         ViptoSecondaryButton(
           label: 'Visit Store (Get Directions)',
           icon: Icons.directions_rounded,
