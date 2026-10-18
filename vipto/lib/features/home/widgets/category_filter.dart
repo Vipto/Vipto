@@ -171,13 +171,13 @@ class CategoryFilter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 76,
+      height: 86,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: 16),
         itemCount: categories.length,
-        separatorBuilder: (context, index) => const SizedBox(width: 10),
+        separatorBuilder: (context, index) => const SizedBox(width: 14),
         itemBuilder: (_, index) {
           final category = categories[index];
           final item = categoryItemFor(category);
@@ -219,6 +219,7 @@ class _CategoryCardState extends State<_CategoryCard> {
   Widget build(BuildContext context) {
     final item = widget.item;
     final isSelected = widget.isSelected;
+    final primaryColor = isSelected ? const Color(0xFF10B981) : item.iconColor;
 
     return GestureDetector(
       onTapDown: (_) => setState(() => _isPressed = true),
@@ -226,116 +227,65 @@ class _CategoryCardState extends State<_CategoryCard> {
       onTapCancel: () => setState(() => _isPressed = false),
       onTap: widget.onTap,
       child: AnimatedScale(
-        scale: _isPressed ? 0.93 : 1.0,
+        scale: _isPressed ? 0.92 : 1.0,
         duration: const Duration(milliseconds: 140),
         curve: Curves.easeOutCubic,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          width: 68,
-          height: 74,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isSelected ? const Color(0xFF13B981) : const Color(0xFFE2E8F0),
-              width: isSelected ? 2.0 : 1.0,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: isSelected
-                    ? const Color(0xFF13B981).withValues(alpha: 0.16)
-                    : Colors.black.withValues(alpha: 0.03),
-                blurRadius: isSelected ? 8 : 4,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // Rich Apprehensible Category Emblem
-              _buildCategoryEmblem(item, isSelected),
-              const SizedBox(height: 5),
-              // Category Label
-              Text(
-                item.label,
-                style: TextStyle(
-                  color: isSelected ? const Color(0xFF071743) : const Color(0xFF475569),
-                  fontSize: 11,
-                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                  letterSpacing: -0.2,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 54,
+              height: 54,
+              decoration: BoxDecoration(
+                color: isSelected ? const Color(0xFF10B981) : Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: isSelected ? const Color(0xFF10B981) : const Color(0xFFE2E8F0),
+                  width: 1.5,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                boxShadow: [
+                  BoxShadow(
+                    color: isSelected
+                        ? const Color(0xFF10B981).withValues(alpha: 0.3)
+                        : Colors.black.withValues(alpha: 0.03),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCategoryEmblem(CategoryItem item, bool isSelected) {
-    return Container(
-      width: 38,
-      height: 38,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [item.bgStart, item.bgEnd],
-        ),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isSelected ? const Color(0xFF13B981) : item.borderColor,
-          width: isSelected ? 1.4 : 1.1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: item.shadowColor,
-            blurRadius: isSelected ? 8 : 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.center,
-        children: [
-          // Primary High-Recognition Icon
-          Icon(
-            item.icon,
-            size: 21,
-            color: item.iconColor,
-          ),
-
-          // Micro Accent Badge (Enhances Instant Comprehension)
-          if (item.accentIcon != null)
-            Positioned(
-              right: 1.5,
-              top: 1.5,
-              child: Container(
-                padding: const EdgeInsets.all(1.5),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.10),
-                      blurRadius: 2,
-                      offset: const Offset(0, 1),
-                    ),
-                  ],
-                ),
+              child: Center(
                 child: Icon(
-                  item.accentIcon!,
-                  size: 8,
-                  color: item.iconColor,
+                  item.icon,
+                  size: 24,
+                  color: isSelected ? Colors.white : primaryColor,
                 ),
               ),
             ),
-        ],
+            const SizedBox(height: 6),
+            Text(
+              item.label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                color: isSelected
+                    ? const Color(0xFF0F172A)
+                    : const Color(0xFF64748B),
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 3),
+            if (isSelected)
+              Container(
+                height: 3,
+                width: 20,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF10B981),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

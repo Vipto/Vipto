@@ -82,10 +82,13 @@ class _HomeHeaderState extends State<HomeHeader>
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Color(0xFF071229),
-            Color(0xFF0B193D),
-            Color(0xFF10275C),
+            Color(0xFF071026),
+            Color(0xFF0C193E),
+            Color(0xFF10234E),
           ],
+        ),
+        borderRadius: BorderRadius.vertical(
+          bottom: Radius.circular(28),
         ),
       ),
       child: Stack(
@@ -133,295 +136,186 @@ class _HomeHeaderState extends State<HomeHeader>
           SafeArea(
             bottom: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // 1. TOP BRAND ROW
+                  // 1. TOP ROW: Brand + Sleek Swiggy-style Location Selector + Bell
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       // Brand Mark + "vipto" wordmark
-                      Row(
-                        children: [
-                          const _ViptoBrandMark(),
-                          const SizedBox(width: 8),
-                          Text(
-                            'vipto',
-                            style: AppTypography.displayLarge.copyWith(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.5,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      // Notification with red dot & Profile Circular Icons
-                      Row(
-                        children: [
-                          _HeaderCircleButton(
-                            icon: Icons.notifications_none_rounded,
-                            hasNotification: true,
-                            onTap: () {
-                              HapticFeedback.lightImpact();
-                              Navigator.pushNamed(context, AppRoutes.home);
-                            },
-                          ),
-                          const SizedBox(width: 10),
-                          _HeaderCircleButton(
-                            icon: Icons.person_outline_rounded,
-                            onTap: () {
-                              HapticFeedback.lightImpact();
-                              if (widget.onProfileTap != null) {
-                                widget.onProfileTap!();
-                              }
-                            },
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  // 2. LOCATION PILL CARD
-                  InkWell(
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      if (widget.onLocationTap != null) {
-                        widget.onLocationTap!();
-                      } else {
-                        Navigator.pushNamed(context, AppRoutes.locationPermission);
-                      }
-                    },
-                    borderRadius: BorderRadius.circular(AppRadius.full),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF132448).withValues(alpha: 0.88),
-                        borderRadius: BorderRadius.circular(AppRadius.full),
-                        border: Border.all(
-                          color: const Color(0xFF263D70),
-                          width: 1.1,
+                      const _ViptoBrandMark(),
+                      const SizedBox(width: 8),
+                      Text(
+                        'vipto',
+                        style: AppTypography.displayLarge.copyWith(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.5,
+                          color: Colors.white,
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 28,
-                            height: 28,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF00C853),
-                              shape: BoxShape.circle,
+                      const SizedBox(width: 10),
+
+                      // Sleek Swiggy/Instamart-style Location Selector
+                      Expanded(
+                        child: InkWell(
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            if (widget.onLocationTap != null) {
+                              widget.onLocationTap!();
+                            } else {
+                              Navigator.pushNamed(context, AppRoutes.locationPermission);
+                            }
+                          },
+                          borderRadius: BorderRadius.circular(20),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.12),
+                              ),
                             ),
-                            child: const Icon(
-                              Icons.location_on_rounded,
-                              size: 16,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
+                            child: Row(
                               children: [
-                                Text(
-                                  'Delivering near you',
-                                  style: AppTypography.captionSmall.copyWith(
-                                    color: const Color(0xFF94A3B8),
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
+                                const Icon(
+                                  Icons.location_on_rounded,
+                                  color: Color(0xFF00E599),
+                                  size: 15,
+                                ),
+                                const SizedBox(width: 5),
+                                Expanded(
+                                  child: Text(
+                                    () {
+                                      final cleaned = widget.locationLabel
+                                          .replaceAll('Delivering to ', '')
+                                          .replaceAll('Delivering near you', '')
+                                          .replaceAll('Delivering info to ', '')
+                                          .replaceAll('Delivering info ', '')
+                                          .replaceAll('near you', '')
+                                          .trim();
+                                      return cleaned.isNotEmpty ? cleaned : 'Koregaon Park, Pune';
+                                    }(),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
-                                Text(
-                                  () {
-                                    final cleaned = widget.locationLabel
-                                        .replaceAll('Delivering to ', '')
-                                        .replaceAll('Delivering near you', '')
-                                        .replaceAll('Delivering info to ', '')
-                                        .replaceAll('Delivering info ', '')
-                                        .replaceAll('near you', '')
-                                        .trim();
-                                    return cleaned.isNotEmpty ? cleaned : 'Koregaon Park, Pune';
-                                  }(),
-                                  style: AppTypography.labelLarge.copyWith(
-                                    color: Colors.white,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  color: Colors.white.withValues(alpha: 0.7),
+                                  size: 17,
                                 ),
                               ],
                             ),
                           ),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: const [
-                              Text(
-                                'Change',
-                                style: TextStyle(
-                                  color: Color(0xFF94A3B8),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              SizedBox(width: 2),
-                              Icon(
-                                Icons.chevron_right_rounded,
-                                size: 16,
-                                color: Color(0xFF94A3B8),
-                              ),
-                            ],
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+
+                      // Notification Bell with red badge
+                      _HeaderCircleButton(
+                        icon: Icons.notifications_none_rounded,
+                        hasNotification: true,
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          Navigator.pushNamed(context, AppRoutes.home);
+                        },
+                      ),
+                    ],
                   ),
 
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
 
-                  // 3. TITLE BOARD (Hero Headline + Animated 3D Isometric Shop)
+                  // 2. COMPACT BENTO HERO BANNER
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      // LEFT COLUMN: Headline, Tagline, and Live count pill
+                      // LEFT COLUMN: Headline, Tagline, and Glowing Live count pill
                       Expanded(
                         flex: 7,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Headline with vibrant mint "nearby"
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: RichText(
-                                text: TextSpan(
+                            RichText(
+                              text: const TextSpan(
+                                style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w900,
+                                  height: 1.15,
+                                  color: Colors.white,
+                                  letterSpacing: -0.3,
+                                ),
+                                children: [
+                                  TextSpan(text: 'Find it '),
+                                  TextSpan(
+                                    text: 'nearby\n',
+                                    style: TextStyle(
+                                      color: Color(0xFF00E599),
+                                    ),
+                                  ),
+                                  TextSpan(text: 'before you go.'),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Search online · Confirm availability · Buy offline',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            // Zepto-style Glowing Live Pill
+                            InkWell(
+                              onTap: () {
+                                HapticFeedback.lightImpact();
+                                widget.onRefresh();
+                              },
+                              borderRadius: BorderRadius.circular(20),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF00E599).withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: const Color(0xFF00E599).withValues(alpha: 0.5),
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFF00E599).withValues(alpha: 0.2),
+                                      blurRadius: 8,
+                                    ),
+                                  ],
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const TextSpan(
-                                      text: 'Find it ',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 27,
-                                        fontWeight: FontWeight.w900,
-                                        height: 1.15,
-                                        letterSpacing: -0.5,
-                                      ),
+                                    const Icon(
+                                      Icons.inventory_2_rounded,
+                                      color: Color(0xFF00E599),
+                                      size: 14,
                                     ),
-                                    TextSpan(
-                                      text: 'nearby\n',
-                                      style: TextStyle(
-                                        color: const Color(0xFF00E699),
-                                        fontSize: 27,
-                                        fontWeight: FontWeight.w900,
-                                        height: 1.15,
-                                        letterSpacing: -0.5,
-                                        shadows: [
-                                          Shadow(
-                                            color: const Color(0xFF00E699).withValues(alpha: 0.4),
-                                            blurRadius: 12,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    const TextSpan(
-                                      text: 'before you go.',
-                                      style: TextStyle(
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      '$liveCount products live near you >',
+                                      style: const TextStyle(
                                         color: Colors.white,
-                                        fontSize: 27,
-                                        fontWeight: FontWeight.w900,
-                                        height: 1.15,
-                                        letterSpacing: -0.5,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                   ],
                                 ),
-                              ),
-                            ),
-
-                            const SizedBox(height: 8),
-
-                            // Subtitle Tagline
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                'Search online  ·  Confirm availability  ·  Buy offline',
-                                style: TextStyle(
-                                  color: const Color(0xFF94A3B8).withValues(alpha: 0.9),
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-
-                            const SizedBox(height: 14),
-
-                            // Live Product Count Pill with repeating micro-glow
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: AnimatedBuilder(
-                                animation: _glowPulseAnimation,
-                                builder: (context, child) {
-                                  return Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF0E234D).withValues(alpha: 0.95),
-                                      borderRadius: BorderRadius.circular(AppRadius.full),
-                                      border: Border.all(
-                                        color: const Color(0xFF00E699).withValues(
-                                          alpha: 0.35 + (_glowPulseAnimation.value * 0.25),
-                                        ),
-                                        width: 1.2,
-                                      ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: const Color(0xFF00E699).withValues(
-                                            alpha: 0.15 * _glowPulseAnimation.value,
-                                          ),
-                                          blurRadius: 10,
-                                          spreadRadius: 1,
-                                        ),
-                                      ],
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        // 3D Isometric green package/cube icon
-                                        const _IsometricCubeIcon(),
-                                        const SizedBox(width: 7),
-                                        Text(
-                                          '$liveCount',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        const Text(
-                                          'products live near you',
-                                          style: TextStyle(
-                                            color: Color(0xFFD1D5DB),
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w500,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        const Icon(
-                                          Icons.chevron_right_rounded,
-                                          size: 14,
-                                          color: Color(0xFF9CA3AF),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                },
                               ),
                             ),
                           ],
@@ -437,7 +331,7 @@ class _HomeHeaderState extends State<HomeHeader>
                           animation: _titleBoardAnimController,
                           builder: (context, child) {
                             return SizedBox(
-                              height: 148,
+                              height: 110,
                               child: Stack(
                                 clipBehavior: Clip.none,
                                 children: [
@@ -453,7 +347,7 @@ class _HomeHeaderState extends State<HomeHeader>
 
                                   // Animated Bobbing Red Map Pin above the store
                                   Positioned(
-                                    top: 10 + _pinBobAnimation.value,
+                                    top: 4 + _pinBobAnimation.value,
                                     left: 4,
                                     child: _FloatingMapPin(
                                       bobValue: _pinBobAnimation.value,
@@ -462,7 +356,7 @@ class _HomeHeaderState extends State<HomeHeader>
 
                                   // Animated Floating "In stock near you" Badge
                                   Positioned(
-                                    top: 14 + _badgeFloatAnimation.value,
+                                    top: 8 + _badgeFloatAnimation.value,
                                     right: -2,
                                     child: const _InStockFloatingBadge(),
                                   ),
@@ -587,63 +481,6 @@ class _HeaderCircleButton extends StatelessWidget {
       ),
     );
   }
-}
-
-// ── 3D GREEN ISOMETRIC CUBE ICON ──────────────────────────────────────────
-class _IsometricCubeIcon extends StatelessWidget {
-  const _IsometricCubeIcon();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 18,
-      height: 18,
-      child: CustomPaint(
-        painter: _IsometricCubePainter(),
-      ),
-    );
-  }
-}
-
-class _IsometricCubePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-
-    // Top face
-    final topPath = Path()
-      ..moveTo(w * 0.5, 0)
-      ..lineTo(w * 0.95, h * 0.26)
-      ..lineTo(w * 0.5, h * 0.52)
-      ..lineTo(w * 0.05, h * 0.26)
-      ..close();
-    final topPaint = Paint()..color = const Color(0xFF34D399);
-    canvas.drawPath(topPath, topPaint);
-
-    // Left face
-    final leftPath = Path()
-      ..moveTo(w * 0.05, h * 0.26)
-      ..lineTo(w * 0.5, h * 0.52)
-      ..lineTo(w * 0.5, h)
-      ..lineTo(w * 0.05, h * 0.74)
-      ..close();
-    final leftPaint = Paint()..color = const Color(0xFF059669);
-    canvas.drawPath(leftPath, leftPaint);
-
-    // Right face
-    final rightPath = Path()
-      ..moveTo(w * 0.5, h * 0.52)
-      ..lineTo(w * 0.95, h * 0.26)
-      ..lineTo(w * 0.95, h * 0.74)
-      ..lineTo(w * 0.5, h)
-      ..close();
-    final rightPaint = Paint()..color = const Color(0xFF10B981);
-    canvas.drawPath(rightPath, rightPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 // ── FLOATING RED MAP PIN WITH 3D SHADOW ────────────────────────────────────

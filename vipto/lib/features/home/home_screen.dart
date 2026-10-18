@@ -10,8 +10,8 @@ import 'widgets/category_filter.dart';
 import 'widgets/home_discovery_modules.dart';
 import 'widgets/home_header.dart';
 import 'widgets/home_motion.dart';
-import 'widgets/home_pinned_header.dart';
 import 'widgets/home_results_bar.dart';
+import 'widgets/home_search_bar.dart';
 import 'widgets/home_state_views.dart';
 import 'widgets/product_card.dart';
 import 'widgets/search_history_store.dart';
@@ -215,7 +215,7 @@ class _HomeScreenState extends State<HomeScreen> {
       onTap: _dismissKeyboard,
       behavior: HitTestBehavior.translucent,
       child: Scaffold(
-        backgroundColor: AppColorPalette.canvas,
+        backgroundColor: const Color(0xFFF4F6F9),
         body: RefreshIndicator(
           color: AppColorPalette.navy800,
           backgroundColor: AppColorPalette.surface,
@@ -228,27 +228,105 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             slivers: [
               SliverToBoxAdapter(
-                child: HomeHeader(
-                  isRefreshing: _refreshing,
-                  onRefresh: () => _loadProducts(fromPullToRefresh: true),
-                  locationLabel: _locationLabel,
-                  totalProductCount: _allProducts.isNotEmpty ? _allProducts.length : 36,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.bottomCenter,
+                  children: [
+                    HomeHeader(
+                      isRefreshing: _refreshing,
+                      onRefresh: () => _loadProducts(fromPullToRefresh: true),
+                      locationLabel: _locationLabel,
+                      totalProductCount: _allProducts.isNotEmpty ? _allProducts.length : 36,
+                    ),
+                    Positioned(
+                      bottom: -24,
+                      left: 16,
+                      right: 16,
+                      child: HomeSearchBar(
+                        controller: _searchController,
+                        focusNode: _searchFocusNode,
+                        onQuerySubmitted: _onSearchSubmitted,
+                        onClear: _clearSearch,
+                        onTap: () => _openSearchPage(),
+                      ),
+                    ),
+                  ],
                 ),
+              ),
+              const SliverToBoxAdapter(
+                child: SizedBox(height: 36),
               ),
               SliverToBoxAdapter(
                 child: _RefreshDelight(isVisible: _refreshing),
               ),
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: HomePinnedHeaderDelegate(
-                  searchController: _searchController,
-                  searchFocusNode: _searchFocusNode,
+              SliverToBoxAdapter(
+                child: CategoryFilter(
                   categories: _categories,
-                  selectedCategory: _selectedCategory,
-                  onCategorySelected: _onCategoryChanged,
-                  onSearchTap: () => _openSearchPage(),
-                  onSearchSubmitted: _onSearchSubmitted,
-                  onSearchClear: _clearSearch,
+                  selected: _selectedCategory,
+                  onSelected: _onCategoryChanged,
+                ),
+              ),
+              const SliverToBoxAdapter(
+                child: SizedBox(height: 8),
+              ),
+              if (isDiscoveryMode)
+                SliverToBoxAdapter(
+                  child: HomeStaggerReveal(
+                    baseDelay: const Duration(milliseconds: 40),
+                    distance: 20,
+                    child: HomeDiscoveryModules(
+                      products: _filtered,
+                      onCategorySelected: _onCategoryChanged,
+                    ),
+                  ),
+                ),
+              // Quick Filter Chips Bar
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.xl,
+                    AppSpacing.sm,
+                    AppSpacing.xl,
+                    AppSpacing.xs,
+                  ),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: Row(
+                      children: [
+                        _QuickFilterBadge(
+                          label: '⚡ Nearest (<3km)',
+                          isActive: _quickFilter == 'nearest',
+                          onTap: () => _onQuickFilterTapped('nearest'),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        _QuickFilterBadge(
+                          label: '🛡️ Verified Stores',
+                          isActive: _quickFilter == 'verified',
+                          onTap: () => _onQuickFilterTapped('verified'),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        _QuickFilterBadge(
+                          label: '🏷️ Under ₹500',
+                          isActive: _quickFilter == 'under500',
+                          onTap: () => _onQuickFilterTapped('under500'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: HomeStaggerReveal(
+                  baseDelay: const Duration(milliseconds: 120),
+                  distance: 14,
+                  child: HomeResultsBar(
+                    resultCount: _filtered.length,
+                    selectedCategory: _selectedCategory,
+                    hasSearchQuery: false,
+                    onClearCategory: () => _onCategoryChanged('All'),
+                    onClearSearch: _clearSearch,
+                  ),
                 ),
               ),
               if (_loading)
@@ -257,69 +335,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 _buildErrorState()
               else if (_filtered.isEmpty)
                 _buildEmptyState()
-              else ...[
-                if (isDiscoveryMode)
-                  SliverToBoxAdapter(
-                    child: HomeStaggerReveal(
-                      baseDelay: const Duration(milliseconds: 40),
-                      distance: 20,
-                      child: HomeDiscoveryModules(
-                        products: _filtered,
-                        onCategorySelected: _onCategoryChanged,
-                      ),
-                    ),
-                  ),
-                // Quick Filter Chips Bar
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.xl,
-                      AppSpacing.sm,
-                      AppSpacing.xl,
-                      AppSpacing.xs,
-                    ),
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      physics: const BouncingScrollPhysics(),
-                      child: Row(
-                        children: [
-                          _QuickFilterBadge(
-                            label: '⚡ Nearest (<3km)',
-                            isActive: _quickFilter == 'nearest',
-                            onTap: () => _onQuickFilterTapped('nearest'),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          _QuickFilterBadge(
-                            label: '🛡️ Verified Stores',
-                            isActive: _quickFilter == 'verified',
-                            onTap: () => _onQuickFilterTapped('verified'),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          _QuickFilterBadge(
-                            label: '🏷️ Under ₹500',
-                            isActive: _quickFilter == 'under500',
-                            onTap: () => _onQuickFilterTapped('under500'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                SliverToBoxAdapter(
-                  child: HomeStaggerReveal(
-                    baseDelay: const Duration(milliseconds: 120),
-                    distance: 14,
-                    child: HomeResultsBar(
-                      resultCount: _filtered.length,
-                      selectedCategory: _selectedCategory,
-                      hasSearchQuery: false,
-                      onClearCategory: () => _onCategoryChanged('All'),
-                      onClearSearch: _clearSearch,
-                    ),
-                  ),
-                ),
+              else
                 _buildProductGrid(gridDelegate),
-              ],
               const SliverToBoxAdapter(
                 child: SizedBox(height: AppSpacing.mega),
               ),
