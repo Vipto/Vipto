@@ -10,6 +10,7 @@ import 'package:vipto_seller/features/inquiries/presentation/widgets/inquiry_car
 import 'package:vipto_seller/features/inquiries/presentation/widgets/inquiry_filter_pills.dart';
 import 'package:vipto_seller/features/inquiries/presentation/widgets/inquiry_header.dart';
 import 'package:vipto_seller/features/inquiries/presentation/widgets/inquiry_search_bar.dart';
+import 'package:vipto_seller/features/requests/domain/mock_inquiries.dart';
 
 class InquiriesScreen extends StatefulWidget {
   final String shopId;
@@ -87,6 +88,19 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
 
   Future<void> _confirmInStock(InquiryModel inquiry) async {
     if (_updatingIds.contains(inquiry.id)) return;
+
+    if (sharedMockInquiries.any((m) => m.id == inquiry.id)) {
+      setState(() => _updatingIds.add(inquiry.id));
+      await Future.delayed(const Duration(milliseconds: 400));
+      if (!mounted) return;
+      setState(() => _updatingIds.remove(inquiry.id));
+      ViptoSnackbar.show(
+        context,
+        message: 'Demo action only: Stock confirmed locally.',
+        isSuccess: true,
+      );
+      return;
+    }
 
     setState(() => _updatingIds.add(inquiry.id));
     HapticFeedback.lightImpact();
@@ -178,6 +192,19 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
 
     if (shouldDecline != true || !mounted) return;
 
+    if (sharedMockInquiries.any((m) => m.id == inquiry.id)) {
+      setState(() => _updatingIds.add(inquiry.id));
+      await Future.delayed(const Duration(milliseconds: 400));
+      if (!mounted) return;
+      setState(() => _updatingIds.remove(inquiry.id));
+      ViptoSnackbar.show(
+        context,
+        message: 'Demo action only: Request marked unavailable locally.',
+        isError: false,
+      );
+      return;
+    }
+
     setState(() => _updatingIds.add(inquiry.id));
     HapticFeedback.lightImpact();
 
@@ -213,6 +240,19 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
 
   Future<void> _markCompleted(InquiryModel inquiry) async {
     if (_updatingIds.contains(inquiry.id)) return;
+
+    if (sharedMockInquiries.any((m) => m.id == inquiry.id)) {
+      setState(() => _updatingIds.add(inquiry.id));
+      await Future.delayed(const Duration(milliseconds: 400));
+      if (!mounted) return;
+      setState(() => _updatingIds.remove(inquiry.id));
+      ViptoSnackbar.show(
+        context,
+        message: 'Demo action only: Inquiry marked completed locally.',
+        isSuccess: true,
+      );
+      return;
+    }
 
     setState(() => _updatingIds.add(inquiry.id));
     HapticFeedback.lightImpact();
@@ -278,9 +318,28 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
           stream: _requestStream,
           builder: (context, snapshot) {
             final docs = snapshot.data?.docs ?? const [];
-            final allInquiries = docs
+            List<InquiryModel> allInquiries = docs
                 .map((d) => InquiryModel.fromMap(d.data(), d.id))
                 .toList();
+
+            if (allInquiries.isEmpty && useDemoInquiries) {
+              allInquiries = sharedMockInquiries.map((m) {
+                return InquiryModel(
+                  id: m.id,
+                  shopId: widget.shopId,
+                  productId: '',
+                  productName: m.productName,
+                  buyerName: m.customerName,
+                  price: m.price,
+                  timeAgo: m.date,
+                  status: switch (m.status) {
+                    MockInquiryStatus.pending => InquiryStatus.pending,
+                    MockInquiryStatus.confirmed => InquiryStatus.confirmed,
+                    MockInquiryStatus.unavailable => InquiryStatus.rejected,
+                  },
+                );
+              }).toList();
+            }
 
             final totalCount = allInquiries.length;
             final pendingCount = allInquiries
@@ -410,7 +469,8 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
     }
 
     if (snapshot.connectionState == ConnectionState.waiting &&
-        !snapshot.hasData) {
+        !snapshot.hasData &&
+        filtered.isEmpty) {
       return ListView.separated(
         padding: const EdgeInsets.all(16),
         itemCount: 4,

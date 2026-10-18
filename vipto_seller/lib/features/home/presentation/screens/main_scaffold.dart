@@ -13,6 +13,7 @@ import 'package:vipto_seller/features/products/presentation/screens/products_scr
 import 'package:vipto_seller/features/inquiries/presentation/screens/inquiries_screen.dart';
 import 'package:vipto_seller/features/profile/presentation/screens/profile_screen.dart';
 import 'package:vipto_seller/features/products/presentation/widgets/bottom_nav_dock.dart';
+import 'package:vipto_seller/features/requests/domain/mock_inquiries.dart';
 
 class MainScaffold extends StatefulWidget {
   final String phone;
@@ -234,11 +235,13 @@ class _MainScaffoldState extends State<MainScaffold> {
             : const Stream.empty(),
         builder: (context, snapshot) {
           bool hasPending = false;
-          if (snapshot.hasData) {
+          if (snapshot.hasData && snapshot.data!.docs.isNotEmpty) {
             hasPending = snapshot.data!.docs.any((doc) {
               final data = doc.data() as Map<String, dynamic>;
               return data['status'] == 'pending';
             });
+          } else if (useDemoInquiries) {
+            hasPending = sharedMockInquiries.any((i) => i.status == MockInquiryStatus.pending);
           }
 
           return SellerBottomNavDock(
