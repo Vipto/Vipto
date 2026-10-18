@@ -136,20 +136,21 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
 
     return InkWell(
       onTap: _handleTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(14),
       child: Container(
+        height: 48,
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: const Color(0xFFE2E8F0),
             width: 1.0,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
+              color: Colors.black.withValues(alpha: 0.12),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
@@ -164,7 +165,7 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
               onTap: _handleTap,
               style: AppTypography.body.copyWith(
                 color: AppColorPalette.ink,
-                fontSize: 14.5,
+                fontSize: 14.0,
                 fontWeight: FontWeight.w600,
               ),
               textInputAction: TextInputAction.search,
@@ -172,22 +173,22 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
               decoration: InputDecoration(
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 13,
+                  horizontal: 12,
+                  vertical: 12,
                 ),
                 prefixIcon: Padding(
-                  padding: const EdgeInsets.only(left: 14, right: 10),
+                  padding: const EdgeInsets.only(left: 12, right: 8),
                   child: GestureDetector(
                     onTap: _handleTap,
                     child: const Icon(
                       Icons.search_rounded,
-                      size: 20,
-                      color: AppColorPalette.inkSoft,
+                      size: 22,
+                      color: Color(0xFF10B981),
                     ),
                   ),
                 ),
                 prefixIconConstraints: const BoxConstraints(
-                  minWidth: 44,
+                  minWidth: 42,
                   minHeight: 24,
                 ),
                 hintText: null,
@@ -204,6 +205,12 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
                         key: const ValueKey('clear'),
                         onClear: _clearQuery,
                       ),
+                    Container(
+                      height: 22,
+                      width: 1,
+                      color: const Color(0xFFE2E8F0),
+                      margin: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
                     Padding(
                       padding: const EdgeInsets.only(right: 12),
                       child: Tooltip(
@@ -234,8 +241,8 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
                             padding: EdgeInsets.all(4),
                             child: Icon(
                               Icons.qr_code_scanner_rounded,
-                              size: 21,
-                              color: Color(0xFF334155),
+                              size: 20,
+                              color: Color(0xFF0F172A),
                             ),
                           ),
                         ),
